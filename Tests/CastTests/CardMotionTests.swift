@@ -37,33 +37,42 @@ final class CardMotionTests: XCTestCase {
             let controller = UIHostingController(rootView: MovingCard(placement: placement, entry: try XCTUnwrap(presenter.entries.first)))
             let window = mountedCastWindow(controller)
             defer { handle.dismiss(); window.isHidden = true }
-            try await Task.sleep(nanoseconds: 400_000_000)
-            func frame() throws -> CardPixels {
-                try CardPixels(window: window, at: .middle, heightLimit: Int(window.bounds.height), measureInkBands: true)
-            }
-            func frames(for duration: TimeInterval) async throws -> [CardPixels] {
-                let deadline = CACurrentMediaTime() + duration
+            var heightLimit = Int(window.bounds.height)
+            func frames(until ready: (CardPixels) -> Bool) async throws -> [CardPixels] {
+                let deadline = CACurrentMediaTime() + 5
                 var result: [CardPixels] = []
                 repeat {
-                    try await Task.sleep(nanoseconds: 16_000_000)
-                    result.append(try frame())
+                    try await Task.sleep(for: .milliseconds(16))
+                    let frame = try CardPixels(window: window, at: .middle, heightLimit: heightLimit, measureInkBands: true)
+                    result.append(frame)
+                    if ready(frame) { return result }
                 } while CACurrentMediaTime() < deadline
+                XCTFail("\(kind): timed out waiting for the card, positions: \(result.compactMap { $0.surface?.minY })")
                 return result
             }
 
-            let initial = try frame()
+            let mounted = try await frames { $0.surface != nil && $0.inkBands.count == 3 }
+            let initial = try XCTUnwrap(mounted.last)
             let resting = try XCTUnwrap(initial.surface)
             XCTAssertEqual(initial.inkBands.count, 3)
             let insets = initial.inkBands.map { $0.minY - resting.minY }
+            let offsets: [CGFloat] = [24, 72, -36, -72, 48, 96]
+            // Limit per-frame pixel analysis to the band swept by the card.
+            let reach = max(window.bounds.midY - resting.minY, resting.maxY - window.bounds.midY)
+            heightLimit = 2 * Int(ceil(reach + (offsets.map(abs).max() ?? 0) + 2))
+            func arrived(at y: CGFloat) -> (CardPixels) -> Bool {
+                { frame in frame.surface.map { abs($0.minY - y) <= 1.5 } ?? false }
+            }
             var moving: [CardPixels] = []
             // Move immediately with a changing finger position, including reversals before content
             // animations could finish. Only release/rebound is animated.
-            for offset: CGFloat in [24, 72, -36, -72, 48, 96] {
+            for offset in offsets {
                 placement.offset = offset
-                moving += try await frames(for: 0.05)
+                moving += try await frames(until: arrived(at: resting.minY + offset))
             }
-            withAnimation(.spring(response: 0.36, dampingFraction: 1)) { placement.offset = 0 }
-            let rebound = try await frames(for: 0.6)
+            // Slow the test spring so a busy runner can observe the return as well as its endpoint.
+            withAnimation(.spring(response: 1.2, dampingFraction: 1)) { placement.offset = 0 }
+            let rebound = try await frames(until: arrived(at: resting.minY))
             moving += rebound
 
             var greatestDrift: CGFloat = 0
@@ -77,7 +86,9 @@ final class CardMotionTests: XCTestCase {
             XCTAssertLessThanOrEqual(greatestDrift, 1.5,
                                      "\(kind): title and actions must keep their positions inside the moving container")
             XCTAssertTrue(moving.compactMap(\.surface).contains { $0.minY > resting.minY + 60 })
-            XCTAssertTrue(rebound.compactMap(\.surface).contains { (resting.minY + 8...resting.minY + 60).contains($0.minY) })
+            let positions = rebound.compactMap { $0.surface?.minY }
+            XCTAssertTrue(positions.contains { (resting.minY + 8...resting.minY + 60).contains($0) },
+                          "\(kind): resting y=\(resting.minY), rebound positions: \(positions)")
             XCTAssertEqual(try XCTUnwrap(rebound.last?.surface).minY, resting.minY, accuracy: 1.5)
         }
     }
