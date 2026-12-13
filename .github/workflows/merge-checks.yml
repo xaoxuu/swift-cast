@@ -1,0 +1,58 @@
+name: Merge validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+  merge_group:
+    branches: [main]
+    types: [checks_requested]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cast-merge-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Cast merge checks
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      IOS_DESTINATION: platform=iOS Simulator,name=iPhone Air,OS=latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Test macOS package
+        run: |
+          xcodebuild -version
+          swift test
+
+      - name: Test iOS package
+        run: xcodebuild -scheme Cast -destination "$IOS_DESTINATION" -parallel-testing-enabled NO test
+
+      - name: Test Guideline catalog, custom appearance and UIKit scene bridge
+        run: |
+          xcodebuild -project examples/Guideline/Guideline.xcodeproj -scheme Guideline \
+            -destination "$IOS_DESTINATION" -parallel-testing-enabled NO test
+
+      - name: Test Usage_Rela scenarios and source
+        run: |
+          xcodebuild -project examples/Usage_Rela/Usage_Rela.xcodeproj -scheme Usage_Rela \
+            -destination "$IOS_DESTINATION" -parallel-testing-enabled NO test
+
+      - name: Build Guideline and Cast on other supported platforms
+        shell: bash
+        run: |
+          for destination in macOS 'macOS,variant=Mac Catalyst' watchOS tvOS visionOS; do
+            echo "::group::Build Cast for $destination"
+            xcodebuild -project examples/Guideline/Guideline.xcodeproj -scheme Guideline -destination "generic/platform=$destination" CODE_SIGNING_ALLOWED=NO build
+            echo "::endgroup::"
+          done
