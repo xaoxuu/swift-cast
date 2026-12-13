@@ -176,13 +176,19 @@ final class CardMotionTests: XCTestCase {
                 }
                 let countdown = try XCTUnwrap(presenter.entries.first?.countdown)
                 let tick = await nextTick.next()
-                let waiting = try await sample(window, at: .middle, for: 0.5)
+                let waiting = try await sample(window, at: .middle, for: 0.5) {
+                    $0.surface != nil && $0.progressPixels > 0
+                }
                 let initial = try XCTUnwrap(waiting.last?.surface)
                 XCTAssertGreaterThan(try XCTUnwrap(waiting.last?.progressPixels), 0)
                 clock.time = 2
                 tick?.resume()
                 await countdown.value
-                let completion = try await sample(window, at: .middle, for: 0.8)
+                let completion = try await sample(window, at: .middle, for: 0.8) { frame in
+                    if dismissOnCompletion { return frame.surface == nil }
+                    guard let surface = frame.surface else { return false }
+                    return initial.height - surface.height > 30 && frame.progressPixels == 0
+                }
                 XCTAssertTrue(completion.dropFirst(2).allSatisfy { $0.progressPixels == 0 },
                               "A completed ring must not leave a frozen outgoing copy while the card shrinks")
                 if !dismissOnCompletion {
@@ -195,9 +201,9 @@ final class CardMotionTests: XCTestCase {
                 let finalHeight = try XCTUnwrap(completedHeight)
                 let difference = initial.height - finalHeight
                 XCTAssertGreaterThan(difference, 30, "The completed countdown should release its icon space")
-                XCTAssertTrue(completion.compactMap(\.surface).contains {
-                    $0.height > finalHeight + difference * 0.25 && $0.height < initial.height - difference * 0.25
-                }, "The container jumped at countdown completion; dismiss=\(dismissOnCompletion), heights=\(completion.compactMap { $0.surface?.height })")
+                let heights = completion.compactMap { $0.surface?.height }
+                XCTAssertTrue(hasIntermediateHeight(heights, from: initial.height, to: finalHeight),
+                              "The container jumped at countdown completion; dismiss=\(dismissOnCompletion), heights=\(heights)")
                 XCTAssertFalse(completion.contains { $0.escapingText })
                 handle.dismiss()
                 ticks.finish()
@@ -253,7 +259,7 @@ final class CardMotionTests: XCTestCase {
 
                     let details = "\(kind), duration=\(duration), target=\(target), heights: \(heights)"
                     XCTAssertEqual(settledFrames, 2, details)
-                    XCTAssertEqual(heights.contains { (120...160).contains($0) }, animated, details)
+                    XCTAssertEqual(hasIntermediateHeight(heights, from: 100, to: 180), animated, details)
                 }
 
                 try await waitForHeight(180, animated: false)
@@ -360,14 +366,24 @@ final class CardMotionTests: XCTestCase {
         }
     }
 
+    // Sparse samples can skip the middle half of an ease-out. Exclude both endpoints
+    // and their rounding noise, while still requiring a visibly intermediate height.
+    private func hasIntermediateHeight(_ heights: [CGFloat], from start: CGFloat, to end: CGFloat) -> Bool {
+        let margin = max(2, abs(end - start) * 0.1)
+        return heights.contains { $0 > min(start, end) + margin && $0 < max(start, end) - margin }
+    }
+
     private func sample(_ window: UIWindow, at position: CastPosition = .bottom, for duration: TimeInterval,
-                        cornerRadius: CGFloat? = nil) async throws -> [CardPixels] {
+                        cornerRadius: CGFloat? = nil, until ready: (CardPixels) -> Bool = { _ in true }) async throws -> [CardPixels] {
         let deadline = CACurrentMediaTime() + duration
         var samples: [CardPixels] = []
         repeat {
             try await Task.sleep(nanoseconds: 16_000_000)
-            samples.append(try CardPixels(window: window, at: position, cornerRadius: cornerRadius))
-        } while CACurrentMediaTime() < deadline
+            let frame = try CardPixels(window: window, at: position, cornerRadius: cornerRadius)
+            samples.append(frame)
+            if CACurrentMediaTime() >= deadline && ready(frame) { return samples }
+        } while CACurrentMediaTime() < deadline + 5
+        XCTFail("Timed out waiting for the card, heights: \(samples.compactMap { $0.surface?.height })")
         return samples
     }
 }
