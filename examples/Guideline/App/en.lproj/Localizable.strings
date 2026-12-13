@@ -1,0 +1,21 @@
+"仅此示例" = "Example";
+"完整文件" = "Full file";
+"无法读取示例源码" = "Could not read example source";
+"显示范围" = "Source scope";
+
+// Native sheet presentation
+"Sheet material" = "Sheet material";
+"The background fills the native sheet. Drag down or use the button to close it." = "The background fills the native sheet. Drag down or use the button to close it.";
+"Drag down to close this native sheet." = "Drag down to close this native sheet.";
+"Interactive dismissal is disabled. Use Close to dismiss this sheet." = "Interactive dismissal is disabled. Use Close to dismiss this sheet.";
+"Open a native child sheet, then return to this one." = "Open a native child sheet, then return to this one.";
+"Close both sheets" = "Close both sheets";
+"You can keep typing" = "You can keep typing";
+"Dismiss notification" = "Dismiss notification";
+"Show notification" = "Show notification";
+"Compare content fitting, medium and large detents, and full screen." = "Compare content fitting, medium and large detents, and full screen.";
+"Change sheet material" = "Change sheet material";
+"Resize preview" = "Resize preview";
+"Show alert" = "Show alert";
+"Keep editing?" = "Keep editing?";
+"Close and reopen" = "Close and reopen";

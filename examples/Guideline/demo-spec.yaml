@@ -1,0 +1,1003 @@
+# Cast Demo 生成协议（Guideline）
+#
+# 用途：约束 AI 生成或重构 examples/Guideline Demo 时的示例卡片。
+# 规则：
+#   - Demo 的每个组件、每张卡片都以本文件为准，AI 不得自行增删或改名。
+#   - 需要新增、删除卡片或调整参数时，先改本文件，再改代码。
+#   - 所有面向用户的文案必须同时提供简体中文、繁体中文、英文和阿拉伯语，缺一不可。
+#   - 卡片清单由本文件独立定义，不以现有 Demo（含「覆盖与排队」「调整预览」等页面）的实现为参考。
+
+version: 1
+languages: [zh-Hans, zh-Hant, en, ar]
+scope: examples/Guideline
+updated: 2026-12-12
+
+# —— 通用规则：所有组件共用 ——
+rules:
+  cardCount:
+    rule: 组件的卡片数量 = 本文件该组件 cards 列表的长度，AI 不得自行增减
+    note: 各组件具体数量待确认后写入 components；本文件没写的卡片一律不生成
+  cardFields:
+    required: [id, title, description]
+    optional: [group, options, source]
+  fields:
+    id: camelCase，全局唯一，作为卡片在菜单里的标识；不翻译
+    title: 名词短语；所有支持的语言都要写，不写"一个简单的"这类空词
+    description: 面向读者的第二人称说明，一句话；所有支持的语言都要写
+    group: 可选，卡片在菜单里的分组标题，名词短语；所有支持的语言都要写
+    options: 可调参数列表；没有可调参数时写空列表
+    source: 可选，卡片对应示例的源码锚点，AI 重构后补全；不翻译
+  copy:
+    rule: 需要翻译的字段为 purpose、title、description、group、options[].title、options[].values[].label
+    zh-Hans: 简体中文，中国大陆用语
+    zh-Hant: 繁体中文，台湾用语（default 用「預設」、loading 用「載入」、example 用「範例」、run 用「執行」）
+    en: 英文
+    ar: 现代标准阿拉伯语，界面按从右到左排版
+  options:
+    fields: [key, title, values, default]
+    display: 界面上显示为「title：值1 / 值2 / 值3」，默认选中 default
+    default: 写 values 里的 value，不写 label
+    visibleWhen:
+      rule: 可选；仅当所依赖参数取到列出的值时，该参数才显示
+      fields: [key, values]
+      example: { key: style, values: [sfSymbol, image] }
+    values:
+      fields: [value, label, note]
+      value: 参数值，不翻译
+      label: 显示文案，覆盖所有支持的语言
+      note: 可选，补充代码里的具体取值（如默认图标用 wifi.slash）；不翻译
+      short: 显示文案等于参数值时，可直接写值列表，如 [top, middle, bottom]
+    example:
+      - key: position
+        title:
+          zh-Hans: 显示位置
+          zh-Hant: 顯示位置
+          en: Display position
+          ar: موضع العرض
+        values:
+          - value: top
+            label: { zh-Hans: 顶部, zh-Hant: 頂部, en: Top, ar: الأعلى }
+          - value: middle
+            label: { zh-Hans: 中央, zh-Hant: 中央, en: Middle, ar: الوسط }
+          - value: bottom
+            label: { zh-Hans: 底部, zh-Hant: 底部, en: Bottom, ar: الأسفل }
+        default: top
+
+# —— 归属边界：以下能力由其他演示承担，本文件的卡片不覆盖 ——
+boundaries:
+  - 通知共存与避让（Capsule 与 Toast 同屏）→ toast 的卡片负责
+  - 按钮与操作（actions）→ alert / sheet 的卡片负责
+  - Capsule 的非推荐用法（多行标题+正文、副标题、纯图标、行数限制）→ 不演示，推荐用法是简短的一行字
+  - 多实例与位置（三位置同时、同一实例换位置、覆盖同位置、连续提交看出队顺序）→ 由「基础展示」的显示位置与排队展示参数覆盖，不单列
+  - 转场动效 → 随各示例自然可见，不单列
+  - 自绘内容（accessory 指示灯、完全自绘卡片）→ 由「自定义外观」承担
+
+# —— 各组件卡片清单 ——
+components:
+  capsule:
+    purpose:
+      zh-Hans: 展示状态或进度
+      zh-Hant: 顯示狀態或進度
+      en: Shows status or progress
+      ar: يعرض الحالة أو تقدّم العملية
+    cards:
+      - id: appearance
+        source: CapsuleRecipes.swift#appearance
+        title:
+          zh-Hans: 基础展示
+          zh-Hant: 基礎顯示
+          en: Basic display
+          ar: العرض الأساسي
+        description:
+          zh-Hans: 选择位置、图标和时长，连续运行可比较排队显示与立即替换；点击胶囊可提前关闭。
+          zh-Hant: 選擇位置、圖示和時長，連續執行可比較排隊顯示與立即替換；點擊膠囊可提前關閉。
+          en: Choose a position, icon, and duration. Run repeatedly to compare queueing with immediate replacement; tap a Capsule to close it early.
+          ar: اختر الموضع والأيقونة والمدة. كرّر التشغيل لمقارنة العرض بالتتابع بالاستبدال الفوري، واضغط على الكبسولة لإغلاقها مبكراً.
+        options:
+          - key: position
+            title:
+              zh-Hans: 显示位置
+              zh-Hant: 顯示位置
+              en: Display position
+              ar: موضع العرض
+            values:
+              - value: top
+                label: { zh-Hans: 顶部, zh-Hant: 頂部, en: Top, ar: الأعلى }
+              - value: middle
+                label: { zh-Hans: 中央, zh-Hant: 中央, en: Middle, ar: الوسط }
+              - value: bottom
+                label: { zh-Hans: 底部, zh-Hant: 底部, en: Bottom, ar: الأسفل }
+            default: top
+          - key: icon
+            title:
+              zh-Hans: 图标
+              zh-Hant: 圖示
+              en: Icon
+              ar: الأيقونة
+            values:
+              - value: sfSymbol
+                label: { zh-Hans: SF Symbol, zh-Hant: SF Symbol, en: SF Symbol, ar: رمز من SF Symbols }
+                note: 代码里用 wifi.slash
+              - value: asset
+                label: { zh-Hans: 素材目录, zh-Hant: 素材目錄, en: Asset catalog, ar: كتالوج الصور }
+              - value: remote
+                label: { zh-Hans: 网络素材, zh-Hant: 網路素材, en: Remote image, ar: صورة من الإنترنت }
+            default: sfSymbol
+          - key: duration
+            title:
+              zh-Hans: 持续时间
+              zh-Hant: 持續時間
+              en: Duration
+              ar: مدة العرض
+            values:
+              - value: seconds3
+                label: { zh-Hans: 3 秒, zh-Hant: 3 秒, en: 3 seconds, ar: ٣ ثوانٍ }
+              - value: seconds5
+                label: { zh-Hans: 5 秒, zh-Hant: 5 秒, en: 5 seconds, ar: ٥ ثوانٍ }
+              - value: infinite
+                label: { zh-Hans: 无限, zh-Hant: 無限, en: Unlimited, ar: بلا حد زمني }
+            default: seconds3
+          - key: queued
+            title:
+              zh-Hans: 排队展示
+              zh-Hant: 排隊展示
+              en: Queue
+              ar: العرض بالتتابع
+            values:
+              - value: true
+                label: { zh-Hans: 是, zh-Hant: 是, en: Yes, ar: نعم }
+              - value: false
+                label: { zh-Hans: 否, zh-Hant: 否, en: No, ar: لا }
+            default: true
+      - id: updateByID
+        source: CapsuleRecipes.swift#updateByID
+        title:
+          zh-Hans: 按 ID 更新
+          zh-Hant: 依 ID 更新
+          en: Update by ID
+          ar: التحديث بالمعرّف
+        description:
+          zh-Hans: 胶囊显示时重复运行，按同一个 ID 原位更新文字。
+          zh-Hant: 膠囊顯示時重複執行，依同一個 ID 原位更新文字。
+          en: Run again while the Capsule is visible to update its text in place using the same ID.
+          ar: أعد التشغيل أثناء ظهور الكبسولة لتحديث نصّها في مكانه باستخدام المعرّف نفسه.
+        options: []
+      - id: downloadProgress
+        source: CapsuleRecipes.swift#downloadProgress
+        title:
+          zh-Hans: 下载进度
+          zh-Hant: 下載進度
+          en: Download progress
+          ar: تقدّم التنزيل
+        description:
+          zh-Hans: 选择成功、失败或网络延迟，观察模拟下载的进度与状态变化。
+          zh-Hant: 選擇成功、失敗或網路延遲，觀察模擬下載的進度與狀態變化。
+          en: Choose success, failure, or a slow network to observe the progress and status of a simulated download.
+          ar: اختر النجاح أو الفشل أو بطء الشبكة لمتابعة تقدّم تنزيل تجريبي وتغيّر حالته.
+        options:
+          - key: state
+            title:
+              zh-Hans: 状态
+              zh-Hant: 狀態
+              en: Status
+              ar: الحالة
+            values:
+              - value: success
+                label: { zh-Hans: 下载成功, zh-Hant: 下載成功, en: Download succeeded, ar: اكتمل التنزيل }
+              - value: error
+                label: { zh-Hans: 下载失败, zh-Hant: 下載失敗, en: Download failed, ar: تعذّر التنزيل }
+              - value: warning
+                label: { zh-Hans: 网络延迟（警告）, zh-Hant: 網路延遲（警告）, en: Slow network (warning), ar: بطء الشبكة (تحذير) }
+            default: success
+      - id: countdown
+        source: CapsuleRecipes.swift#countdown
+        title:
+          zh-Hans: 倒计时
+          zh-Hant: 倒數計時
+          en: Countdown
+          ar: العد التنازلي
+        description:
+          zh-Hans: 观察 3 秒倒计时，结束后胶囊原位切换为完成状态。
+          zh-Hant: 觀察 3 秒倒數計時，結束後膠囊原位切換為完成狀態。
+          en: Watch a three-second countdown, then see the Capsule change to a completed state in place.
+          ar: تابع عدّاً تنازلياً لثلاث ثوانٍ، ثم شاهد الكبسولة تتحوّل إلى حالة الاكتمال في مكانها.
+        options: []
+      - id: infiniteLoading
+        source: CapsuleRecipes.swift#infiniteLoading
+        title:
+          zh-Hans: 无限加载
+          zh-Hant: 無限載入
+          en: Infinite loading
+          ar: تحميل مستمر
+        description:
+          zh-Hans: 旋转图标会持续显示，点击胶囊可关闭；Lottie 和 SVGA 示例尚未接入。
+          zh-Hant: 旋轉圖示會持續顯示，點擊膠囊可關閉；Lottie 和 SVGA 範例尚未整合。
+          en: The spinning icon stays visible until you tap the Capsule. Lottie and SVGA examples are not implemented yet.
+          ar: يبقى الرمز الدوّار ظاهراً حتى تضغط على الكبسولة. أمثلة Lottie وSVGA غير متاحة بعد.
+        options:
+          - key: style
+            title:
+              zh-Hans: 样式
+              zh-Hant: 樣式
+              en: Style
+              ar: النمط
+            values:
+              - value: sfSymbol
+                label: { zh-Hans: SF Symbol 旋转, zh-Hant: SF Symbol 旋轉, en: Spinning SF Symbol, ar: رمز دوّار من SF Symbols }
+              - value: image
+                label: { zh-Hans: 静态图旋转, zh-Hant: 靜態圖旋轉, en: Spinning image, ar: صورة دوّارة }
+              - value: lottie
+                label: { zh-Hans: Lottie（未接入）, zh-Hant: Lottie（尚未整合）, en: Lottie (not available), ar: Lottie (غير متاح) }
+              - value: svga
+                label: { zh-Hans: SVGA（未接入）, zh-Hant: SVGA（尚未整合）, en: SVGA (not available), ar: SVGA (غير متاح) }
+            default: sfSymbol
+          - key: spinDirection
+            title:
+              zh-Hans: 旋转方向
+              zh-Hant: 旋轉方向
+              en: Spin direction
+              ar: اتجاه الدوران
+            values:
+              - value: clockwise
+                label: { zh-Hans: 顺时针, zh-Hant: 順時針, en: Clockwise, ar: مع عقارب الساعة }
+              - value: counterclockwise
+                label: { zh-Hans: 逆时针, zh-Hant: 逆時針, en: Counterclockwise, ar: عكس عقارب الساعة }
+            default: clockwise
+            visibleWhen: { key: style, values: [sfSymbol, image] }
+          - key: spinSpeed
+            title:
+              zh-Hans: 旋转速度
+              zh-Hant: 旋轉速度
+              en: Spin speed
+              ar: سرعة الدوران
+            values:
+              - value: seconds1
+                label: { zh-Hans: 1 秒, zh-Hant: 1 秒, en: 1 second, ar: ثانية واحدة }
+              - value: seconds2
+                label: { zh-Hans: 2 秒, zh-Hant: 2 秒, en: 2 seconds, ar: ثانيتان }
+              - value: seconds3
+                label: { zh-Hans: 3 秒, zh-Hant: 3 秒, en: 3 seconds, ar: ٣ ثوانٍ }
+            default: seconds2
+            visibleWhen: { key: style, values: [sfSymbol, image] }
+      - id: customAppearance
+        source: CapsuleRecipes.swift#customAppearance
+        title:
+          zh-Hans: 自定义外观
+          zh-Hant: 自訂外觀
+          en: Custom appearance
+          ar: مظهر مخصّص
+        description:
+          zh-Hans: 切换麦克风与视频采集的示例状态，比较图标和背景颜色。
+          zh-Hant: 切換麥克風與影片擷取的範例狀態，比較圖示和背景顏色。
+          en: Switch between sample microphone and camera states to compare icons and background colors.
+          ar: بدّل بين حالات الميكروفون والكاميرا التجريبية لمقارنة الأيقونات وألوان الخلفية.
+        options:
+          - key: sample
+            title:
+              zh-Hans: 示例
+              zh-Hant: 範例
+              en: Sample
+              ar: المثال
+            values:
+              - value: micOn
+                label: { zh-Hans: 麦克风已开启, zh-Hant: 麥克風已開啟, en: Microphone on, ar: الميكروفون مفعّل }
+              - value: micOff
+                label: { zh-Hans: 麦克风已关闭, zh-Hant: 麥克風已關閉, en: Microphone off, ar: الميكروفون متوقف }
+              - value: videoOn
+                label: { zh-Hans: 视频采集已开启, zh-Hant: 視訊擷取已開啟, en: Video capture on, ar: التقاط الفيديو مفعّل }
+              - value: videoOff
+                label: { zh-Hans: 视频采集已关闭, zh-Hant: 視訊擷取已關閉, en: Video capture off, ar: التقاط الفيديو متوقف }
+            default: micOn
+      - id: tapInteraction
+        source: CapsuleRecipes.swift#tapInteraction
+        title:
+          zh-Hans: 点击事件
+          zh-Hant: 點擊事件
+          en: Tap event
+          ar: حدث الضغط
+        description:
+          zh-Hans: 你可以点击胶囊查看交互反馈，点击后会弹出一个 Toast 提示“已识别到点击”。
+          zh-Hant: 你可以點擊膠囊查看互動回饋，點擊後會彈出一個 Toast 提示「已識別到點擊」。
+          en: You can tap the Capsule to see the interaction feedback — a Toast appears saying "Tap detected".
+          ar: اضغط على الكبسولة لتظهر لافتة تحمل عبارة «تم رصد الضغطة».
+        options: []
+  alert:
+    purpose:
+      zh-Hans: 请求确认
+      zh-Hant: 請求確認
+      en: Asks for confirmation
+      ar: يطلب تأكيد إجراء
+    cards:
+      - id: confirmActions
+        source: AlertRecipes.swift#confirmActions
+        title:
+          zh-Hans: 文字、图标与按钮
+          zh-Hant: 文字、圖示與按鈕
+          en: Text, icons, and buttons
+          ar: النص والأيقونات والأزرار
+        description:
+          zh-Hans: 分别选择卡片材质、按钮材质和确认按钮配色；全局按钮材质与内容对齐会应用到后续内置 Alert。
+          zh-Hant: 分別選擇卡片材質、按鈕材質和確認按鈕配色；全域按鈕材質與內容對齊會套用至後續內建 Alert。
+          en: Choose card material, button material, and confirmation colors independently. Global button material and content alignment also apply to later built-in alerts.
+          ar: اختر خامة البطاقة وخامة الأزرار وألوان زر التأكيد بشكل مستقل. تنطبق خامة الأزرار العامة ومحاذاة المحتوى أيضاً على التنبيهات المدمجة اللاحقة.
+        options:
+          - key: actions
+            title:
+              zh-Hans: 操作
+              zh-Hant: 操作
+              en: Actions
+              ar: الإجراءات
+            values:
+              - value: confirmOnly
+                label: { zh-Hans: 只有确认, zh-Hant: 只有確認, en: Confirm only, ar: تأكيد فقط }
+              - value: confirmCancel
+                label: { zh-Hans: 取消与确认, zh-Hant: 取消與確認, en: Cancel and confirm, ar: إلغاء وتأكيد }
+              - value: cancelDestructive
+                label: { zh-Hans: 取消与破坏性操作, zh-Hant: 取消與破壞性操作, en: Cancel and destructive, ar: إلغاء وحذف }
+            default: confirmCancel
+          - key: content
+            title: { zh-Hans: 内容, zh-Hant: 內容, en: Content, ar: المحتوى }
+            values:
+              - value: titleOnly
+                label: { zh-Hans: 仅标题, zh-Hant: 僅標題, en: Title only, ar: العنوان فقط }
+              - value: messageOnly
+                label: { zh-Hans: 只有一句话, zh-Hant: 只有一句話, en: Message only, ar: النص فقط }
+              - value: titleMessage
+                label: { zh-Hans: 标题与正文, zh-Hant: 標題與正文, en: Title and message, ar: عنوان ونص }
+              - value: iconOnly
+                label: { zh-Hans: 纯图标, zh-Hant: 純圖示, en: Icon only, ar: الأيقونة فقط }
+              - value: iconText
+                label: { zh-Hans: 图标与文字, zh-Hant: 圖示與文字, en: Icon and text, ar: أيقونة ونص }
+              - value: iconTitleMessage
+                label: { zh-Hans: 图标、标题和正文, zh-Hant: 圖示、標題和內文, en: "Icon, title, and message", ar: أيقونة وعنوان ونص }
+            default: titleOnly
+          - key: material
+            title: { zh-Hans: 材质, zh-Hant: 材質, en: Material, ar: خامة الخلفية }
+            values:
+              - value: glass
+                label: { zh-Hans: 玻璃, zh-Hant: 玻璃, en: Glass, ar: زجاج }
+              - value: blur
+                label: { zh-Hans: 模糊, zh-Hant: 模糊, en: Blur, ar: تمويه }
+              - value: solid
+                label: { zh-Hans: 纯色, zh-Hant: 純色, en: Solid color, ar: لون مصمت }
+            default: glass
+          - key: contentAlignment
+            title: { zh-Hans: 全局内容对齐, zh-Hant: 全域內容對齊, en: Global content alignment, ar: محاذاة المحتوى العامة }
+            values:
+              - value: center
+                label: { zh-Hans: 居中, zh-Hant: 置中, en: Centered, ar: توسيط }
+              - value: leading
+                label: { zh-Hans: 阅读起始侧, zh-Hant: 閱讀起始側, en: Leading, ar: بداية القراءة }
+            default: center
+          - key: buttonMaterial
+            title: { zh-Hans: 全局按钮材质, zh-Hant: 全域按鈕材質, en: Global button material, ar: خامة الأزرار العامة }
+            values:
+              - value: solid
+                label: { zh-Hans: 纯色按钮, zh-Hant: 純色按鈕, en: Solid button, ar: زر بلون مصمت }
+              - value: glass
+                label: { zh-Hans: 玻璃按钮, zh-Hant: 玻璃按鈕, en: Glass button, ar: زر زجاجي }
+              - value: custom
+                label: { zh-Hans: 自定义圆角, zh-Hant: 自訂圓角, en: Custom rounded, ar: زوايا مستديرة مخصّصة }
+            default: solid
+          - key: buttonStyle
+            title: { zh-Hans: 确认按钮配色, zh-Hant: 確認按鈕配色, en: Confirmation colors, ar: ألوان زر التأكيد }
+            values:
+              - value: automatic
+                label: { zh-Hans: 跟随操作语义, zh-Hant: 跟隨操作語意, en: Follow action role, ar: حسب دور الإجراء }
+              - value: tinted
+                label: { zh-Hans: 强调色, zh-Hant: 強調色, en: Tint, ar: لون التمييز }
+              - value: gray
+                label: { zh-Hans: 灰色, zh-Hant: 灰色, en: Gray, ar: رمادي }
+              - value: destructive
+                label: { zh-Hans: 危险色, zh-Hant: 危險色, en: Destructive, ar: لون التحذير }
+              - value: filled
+                label: { zh-Hans: 指定填充色, zh-Hant: 指定填滿色, en: Filled color, ar: لون تعبئة محدد }
+              - value: light
+                label: { zh-Hans: 浅色, zh-Hant: 淺色, en: Light color, ar: لون فاتح }
+              - value: plain
+                label: { zh-Hans: 文字, zh-Hant: 文字, en: Text only, ar: نص فقط }
+            default: automatic
+      - id: duration
+        source: AlertRecipes.swift#duration
+        title:
+          zh-Hans: 持续时间
+          zh-Hant: 持續時間
+          en: Duration
+          ar: مدة العرض
+        description:
+          zh-Hans: 选择显示时长，观察弹窗自动关闭；倒计时示例也可点击按钮提前关闭。
+          zh-Hant: 選擇顯示時長，觀察彈窗自動關閉；倒數計時範例也可點擊按鈕提前關閉。
+          en: Choose how long the alert stays visible before closing. In the countdown example, either button also closes it early.
+          ar: اختر مدة ظهور التنبيه قبل إغلاقه تلقائياً. في مثال العد التنازلي، يمكنك أيضاً إغلاقه مبكراً بأيّ من الزرّين.
+        options:
+          - key: sample
+            title: { zh-Hans: 示例, zh-Hant: 範例, en: Sample, ar: المثال }
+            values:
+              - value: iconTitle
+                label: { zh-Hans: 图标与标题, zh-Hant: 圖示與標題, en: Icon and title, ar: أيقونة وعنوان }
+              - value: iconTitleMessage
+                label: { zh-Hans: 图标、标题和描述, zh-Hant: 圖示、標題和描述, en: "Icon, title, and description", ar: أيقونة وعنوان ووصف }
+              - value: countdownActions
+                label: { zh-Hans: 倒计时、标题和操作, zh-Hant: 倒數計時、標題和操作, en: "Countdown, title, and actions", ar: عدّ تنازلي وعنوان وإجراءات }
+            default: iconTitle
+          - key: duration
+            title: { zh-Hans: 持续时间, zh-Hant: 持續時間, en: Duration, ar: مدة العرض }
+            values:
+              - value: seconds2
+                label: { zh-Hans: 2 秒, zh-Hant: 2 秒, en: 2 seconds, ar: ثانيتان }
+              - value: seconds5
+                label: { zh-Hans: 5 秒, zh-Hant: 5 秒, en: 5 seconds, ar: 5 ثوانٍ }
+              - value: seconds10
+                label: { zh-Hans: 10 秒, zh-Hant: 10 秒, en: 10 seconds, ar: 10 ثوانٍ }
+            default: seconds2
+      - id: dynamicActions
+        source: AlertRecipes.swift#editActions
+        title:
+          zh-Hans: 按钮增删改查
+          zh-Hant: 按鈕增刪改查
+          en: Add, edit, and remove buttons
+          ar: إضافة الأزرار وتعديلها وحذفها
+        description:
+          zh-Hans: 弹窗显示后，可以增加、修改或禁用按钮，也可以删除其他按钮，只保留「关闭」。
+          zh-Hant: 彈窗顯示後，可以增加、修改或停用按鈕，也可以刪除其他按鈕，只保留「關閉」。
+          en: Add, edit, or disable a button while the alert is open. You can also remove the other buttons and keep only Close.
+          ar: أضف زرّاً أو عدّله أو عطّله أثناء عرض التنبيه. يمكنك أيضاً حذف الأزرار الأخرى والإبقاء على زر الإغلاق فقط.
+        options: []
+      - id: stack
+        source: AlertRecipes.swift#stack
+        title:
+          zh-Hans: 多层级弹窗
+          zh-Hant: 多層級彈窗
+          en: Stacked alerts
+          ar: تنبيهات متراكبة
+        description:
+          zh-Hans: 每次弹出一个新的弹窗，覆盖在上一层上；关闭当前弹窗后，上一层仍可继续操作。
+          zh-Hant: 每次彈出一個新的彈窗，覆蓋在上一層上；關閉目前彈窗後，上一層仍可繼續操作。
+          en: Open another alert over the current one, then close the top alert to continue using the one underneath.
+          ar: افتح تنبيهاً جديداً فوق التنبيه الحالي، ثم أغلق التنبيه العلوي لمواصلة استخدام التنبيه الموجود تحته.
+        options: []
+      - id: lifecycle
+        source: AlertRecipes.swift#retry
+        title:
+          zh-Hans: 更新内容与关闭弹窗
+          zh-Hant: 更新內容與關閉彈窗
+          en: Update content and close alerts
+          ar: تحديث المحتوى وإغلاق التنبيهات
+        description:
+          zh-Hans: 切换示例，观察重试时原位更新、弹出过程中增加内容，以及手动或自动关闭后的回调。
+          zh-Hant: 切換範例，觀察重試時原位更新、彈出過程中增加內容，以及手動或自動關閉後的回呼。
+          en: Choose an example to update content during a retry or entrance, or run a callback after manual or automatic dismissal.
+          ar: اختر مثالاً لتحديث المحتوى أثناء إعادة المحاولة أو الظهور، أو لتنفيذ إجراء بعد الإغلاق اليدوي أو التلقائي.
+        options:
+          - key: sample
+            title:
+              zh-Hans: 示例
+              zh-Hant: 範例
+              en: Sample
+              ar: المثال
+            values:
+              - value: retry
+                label: { zh-Hans: 失败后原位重试, zh-Hant: 失敗後原位重試, en: Retry in place, ar: إعادة المحاولة في التنبيه نفسه }
+              - value: duringEntrance
+                label: { zh-Hans: 弹出过程中增加内容, zh-Hant: 彈出過程中增加內容, en: Add content while appearing, ar: إضافة محتوى أثناء الظهور }
+              - value: autoClose
+                label: { zh-Hans: 自动关闭与手动关闭, zh-Hant: 自動關閉與手動關閉, en: Automatic and manual dismissal, ar: الإغلاق التلقائي واليدوي }
+              - value: onDismiss
+                label: { zh-Hans: 关闭弹窗时关闭胶囊, zh-Hant: 關閉彈窗時關閉膠囊, en: Close the Capsule when the alert closes, ar: إغلاق الكبسولة عند إغلاق التنبيه }
+            default: retry
+      - id: contentLayout
+        source: AlertRecipes.swift#contentLayout
+        title:
+          zh-Hans: 长正文与圆角
+          zh-Hant: 長正文與圓角
+          en: Long text and corner radius
+          ar: النص الطويل واستدارة الزوايا
+        description:
+          zh-Hans: 切换正文长度与圆角；正文超出高度时可滚动，底部按钮保持可见。
+          zh-Hant: 切換正文長度與圓角；正文超出高度時可捲動，底部按鈕保持可見。
+          en: Change the text length and corner radius. Long text scrolls while the bottom button stays visible.
+          ar: غيّر طول النص واستدارة الزوايا. يمكن تمرير النص الطويل مع بقاء الزر السفلي ظاهراً.
+        options:
+          - key: cornerRadius
+            title:
+              zh-Hans: 圆角
+              zh-Hant: 圓角
+              en: Corner radius
+              ar: نصف قطر الزوايا
+            values:
+              - value: radius8
+                label: { zh-Hans: 8 点, zh-Hant: 8 點, en: 8 pt, ar: ٨ نقاط }
+              - value: radius24
+                label: { zh-Hans: 24 点, zh-Hant: 24 點, en: 24 pt, ar: ٢٤ نقطة }
+              - value: radius40
+                label: { zh-Hans: 40 点, zh-Hant: 40 點, en: 40 pt, ar: ٤٠ نقطة }
+            default: radius24
+          - key: messageLength
+            title:
+              zh-Hans: 正文
+              zh-Hant: 正文
+              en: Message
+              ar: النص
+            values:
+              - value: short
+                label: { zh-Hans: 短, zh-Hant: 短, en: Short, ar: قصير }
+              - value: long
+                label: { zh-Hans: 长, zh-Hant: 長, en: Long, ar: طويل }
+            default: short
+      - id: backdrop
+        source: AlertRecipes.swift#backdrop
+        title:
+          zh-Hans: 点击背景关闭
+          zh-Hant: 點擊背景關閉
+          en: Tap the background to close
+          ar: الإغلاق بالضغط على الخلفية
+        description:
+          zh-Hans: 选择点击背景时不响应或关闭弹窗，再点击弹窗外部验证效果。
+          zh-Hant: 選擇點擊背景時不回應或關閉彈窗，再點擊彈窗外部驗證效果。
+          en: Choose whether tapping the background does nothing or closes the alert, then tap outside the alert to try it.
+          ar: اختر ما إذا كان الضغط على الخلفية لا يفعل شيئاً أو يغلق التنبيه، ثم اضغط خارج التنبيه لتجربته.
+        options:
+          - key: backdropTap
+            title:
+              zh-Hans: 点击遮罩
+              zh-Hant: 點擊遮罩
+              en: Backdrop tap
+              ar: الضغط على الخلفية
+            values:
+              - value: none
+                label: { zh-Hans: 无响应, zh-Hant: 無回應, en: No response, ar: بلا استجابة }
+              - value: dismiss
+                label: { zh-Hans: 关闭弹窗, zh-Hant: 關閉彈窗, en: Close the alert, ar: إغلاق التنبيه }
+            default: none
+  sheet:
+    purpose:
+      zh-Hans: 提供选择或表单
+      zh-Hant: 提供選擇或表單
+      en: Offers choices or a form
+      ar: يعرض خيارات أو نموذجاً
+    cards:
+      - id: actions
+        source: SheetRecipes.swift#formats
+        title:
+          zh-Hans: 选择操作
+          zh-Hant: 選擇操作
+          en: Choice actions
+          ar: اختيار إجراء
+        description:
+          zh-Hans: 你可以展示多个操作按钮，选择其中一个后面板关闭，结果以通知显示。
+          zh-Hant: 你可以顯示多個操作按鈕，選擇其中一個後面板關閉，結果以通知顯示。
+          en: You can show several action buttons; choosing one closes the sheet and the result appears as a notification.
+          ar: اعرض عدة أزرار ثم اختر أحدها لتُغلق اللوحة وتظهر النتيجة في إشعار.
+        options: []
+      - id: placement
+        source: SheetRecipes.swift#placement
+        title:
+          zh-Hans: 原生尺寸与全屏
+          zh-Hant: 原生尺寸與全螢幕
+          en: Native sizing and full screen
+          ar: حجم اللوحة وملء الشاشة
+        description:
+          zh-Hans: 比较内容自适应、半屏与全屏档位和原生全屏展示。
+          zh-Hant: 比較內容自適應、半屏與全螢幕檔位和原生全螢幕展示。
+          en: Compare content fitting, medium and large detents, and a native full-screen presentation.
+          ar: قارن الحجم الملائم للمحتوى والارتفاعين المتوسط والكبير والعرض بملء الشاشة.
+        options:
+          - key: layout
+            title:
+              zh-Hans: 布局
+              zh-Hant: 版面
+              en: Layout
+              ar: التخطيط
+            values:
+              - value: automatic
+                label: { zh-Hans: 随内容适配, zh-Hant: 隨內容適配, en: Fit content, ar: ملاءمة المحتوى }
+              - value: detents
+                label: { zh-Hans: 半屏与全屏档位, zh-Hant: 半屏與全螢幕檔位, en: Medium and large detents, ar: ارتفاع متوسط وكبير }
+              - value: fullScreen
+                label: { zh-Hans: 全屏, zh-Hant: 全螢幕, en: Full screen, ar: ملء الشاشة }
+            default: automatic
+      - id: style
+        source: SheetRecipes.swift#edges
+        title:
+          zh-Hans: 材质与圆角
+          zh-Hant: 材質與圓角
+          en: Materials and corners
+          ar: المواد والزوايا
+        description:
+          zh-Hans: 选择玻璃、模糊、纯色、渐变、透明背景或大圆角，遮罩由系统管理。
+          zh-Hant: 選擇玻璃、模糊、純色、漸層、透明背景或大圓角，遮罩由系統管理。
+          en: Choose glass, blur, a solid color, a gradient, a clear background, or larger corners. The system manages dimming.
+          ar: اختر الزجاج أو التمويه أو لوناً أو تدرجاً أو خلفية شفافة أو زوايا أكبر. يدير النظام التعتيم.
+        options:
+          - key: sample
+            title:
+              zh-Hans: 外观
+              zh-Hant: 外觀
+              en: Appearance
+              ar: المظهر
+            values:
+              - value: standard
+                label: { zh-Hans: 系统玻璃, zh-Hant: 系統玻璃, en: System glass, ar: زجاج النظام }
+              - value: blur
+                label: { zh-Hans: 模糊材质, zh-Hant: 模糊材質, en: Blur material, ar: مادة مموهة }
+              - value: solid
+                label: { zh-Hans: 纯色, zh-Hant: 純色, en: Solid color, ar: لون موحد }
+              - value: gradient
+                label: { zh-Hans: 渐变, zh-Hant: 漸層, en: Gradient, ar: تدرج }
+              - value: clearCard
+                label: { zh-Hans: 透明背景, zh-Hant: 透明背景, en: Clear background, ar: خلفية شفافة }
+              - value: rounded
+                label: { zh-Hans: 大圆角, zh-Hant: 大圓角, en: Larger corners, ar: زوايا أكبر }
+            default: standard
+      - id: scroll
+        source: SheetRecipes.swift#transcript
+        title:
+          zh-Hans: 长正文滚动
+          zh-Hant: 長正文捲動
+          en: Scroll a long message
+          ar: تمرير نص طويل
+        description:
+          zh-Hans: 上下滚动长正文，观察标题与底部按钮保持原位。
+          zh-Hant: 上下捲動長正文，觀察標題與底部按鈕保持原位。
+          en: Scroll the long message while the title and bottom button stay in place.
+          ar: مرّر النص الطويل مع بقاء العنوان والزر السفلي في مكانهما.
+        options: []
+      - id: customContent
+        source: SheetRecipes.swift#preview
+        title:
+          zh-Hans: 自定义内容
+          zh-Hant: 自訂內容
+          en: Custom content
+          ar: محتوى مخصّص
+        description:
+          zh-Hans: 展开或收起音频预览，面板高度会随内容变化。
+          zh-Hant: 展開或收起音訊預覽，面板高度會隨內容變化。
+          en: Expand or collapse the audio preview to resize the sheet.
+          ar: وسّع معاينة الصوت أو اطوِها لتغيير ارتفاع اللوحة.
+        options: []
+      - id: form
+        source: SheetRecipes.swift#rename
+        title:
+          zh-Hans: 表单输入与校验
+          zh-Hant: 表單輸入與驗證
+          en: Form input and validation
+          ar: إدخال البيانات والتحقّق منها
+        description:
+          zh-Hans: 在名称表单中清空输入，保存按钮会禁用；切换到混音选项可修改开关并保存结果。
+          zh-Hant: 在名稱表單中清空輸入，儲存按鈕會停用；切換至混音選項可修改開關並儲存結果。
+          en: Clear the name field to disable Save, or switch to mixing options to change toggles and save the result.
+          ar: امسح حقل الاسم لتعطيل الحفظ، أو انتقل إلى خيارات المزج لتغيير المفاتيح وحفظ النتيجة.
+        options:
+          - key: sample
+            title:
+              zh-Hans: 示例
+              zh-Hant: 範例
+              en: Sample
+              ar: المثال
+            values:
+              - value: rename
+                label: { zh-Hans: 输入并校验名称, zh-Hant: 輸入並驗證名稱, en: Enter and validate a name, ar: إدخال اسم والتحقّق منه }
+              - value: mixer
+                label: { zh-Hans: 编辑混音选项, zh-Hant: 編輯混音選項, en: Edit mixing options, ar: تعديل خيارات المزج }
+            default: rename
+      - id: background
+        source: SheetRecipes.swift#background
+        title:
+          zh-Hans: 原生关闭控制
+          zh-Hant: 原生關閉控制
+          en: Native dismissal control
+          ar: التحكم في الإغلاق
+        description:
+          zh-Hans: 允许时可下拉收起；禁止交互关闭时，仍可通过按钮关闭。
+          zh-Hant: 允許時可下拉收起；禁止互動關閉時，仍可透過按鈕關閉。
+          en: Drag down when interactive dismissal is allowed. When disabled, use the Close button.
+          ar: اسحب لأسفل عند السماح بالإغلاق التفاعلي. عند تعطيله استخدم زر الإغلاق.
+        options:
+          - key: sample
+            title:
+              zh-Hans: 示例
+              zh-Hant: 範例
+              en: Sample
+              ar: المثال
+            values:
+              - value: dismiss
+                label: { zh-Hans: 允许交互关闭, zh-Hant: 允許互動關閉, en: Allow interactive dismissal, ar: السماح بالإغلاق التفاعلي }
+              - value: intercept
+                label: { zh-Hans: 禁止交互关闭, zh-Hant: 禁止互動關閉, en: Prevent interactive dismissal, ar: منع الإغلاق التفاعلي }
+            default: dismiss
+      - id: reuse
+        source: SheetRecipes.swift#draft
+        title:
+          zh-Hans: 按 ID 复用与更新
+          zh-Hant: 依 ID 重複使用與更新
+          en: Reuse and update by ID
+          ar: إعادة الاستخدام والتحديث بالمعرّف
+        description:
+          zh-Hans: 编辑名称后重复打开面板，或从子面板返回，草稿都会保留。也可以按 ID 更新，再关闭并立即重开。
+          zh-Hant: 編輯名稱後重複開啟面板，或從子面板返回，草稿都會保留。也可以依 ID 更新，再關閉並立即重開。
+          en: Reopen an edited draft or return from a child sheet to keep your input. The other example updates the sheet by ID, then closes and reopens it.
+          ar: أعد فتح المسودة أو ارجع من لوحة فرعية للاحتفاظ بإدخالك. يحدّث المثال الآخر اللوحة بمعرّفها ثم يغلقها ويعيد فتحها.
+        options:
+          - key: sample
+            title:
+              zh-Hans: 示例
+              zh-Hant: 範例
+              en: Sample
+              ar: المثال
+            values:
+              - value: reopen
+                label: { zh-Hans: 重复显示时保留输入, zh-Hant: 重複顯示時保留輸入, en: Keep input when shown again, ar: الاحتفاظ بالإدخال عند العرض مجدداً }
+              - value: update
+                label: { zh-Hans: 按 ID 更新内容, zh-Hant: 依 ID 更新內容, en: Update content by ID, ar: تحديث المحتوى بالمعرّف }
+            default: reopen
+      - id: stacking
+        source: SheetRecipes.swift#stackEffect
+        title:
+          zh-Hans: 原生多层面板
+          zh-Hant: 原生多層面板
+          en: Native nested sheets
+          ar: اللوحات المتداخلة
+        description:
+          zh-Hans: 打开子面板，关闭后继续操作前一层；关闭父层时子层也会退出。
+          zh-Hant: 開啟子面板，關閉後繼續操作前一層；關閉父層時子層也會退出。
+          en: Close the child sheet to return. Closing the parent also dismisses its child.
+          ar: أغلق اللوحة الفرعية للعودة. إغلاق اللوحة الأصلية يغلق الفرعية أيضاً.
+        options:
+          - key: sample
+            title:
+              zh-Hans: 示例
+              zh-Hant: 範例
+              en: Sample
+              ar: المثال
+            values:
+              - value: stacked
+                label: { zh-Hans: 逐层返回, zh-Hant: 逐層返回, en: Return to parent, ar: العودة إلى الأصل }
+              - value: closeParent
+                label: { zh-Hans: 关闭父层, zh-Hant: 關閉父層, en: Close parent, ar: إغلاق الأصل }
+            default: stacked
+      - id: confirm
+        source: SheetRecipes.swift#confirmDelete
+        title:
+          zh-Hans: 用 Alert 确认
+          zh-Hant: 用 Alert 確認
+          en: Confirm with an alert
+          ar: التأكيد باستخدام تنبيه
+        description:
+          zh-Hans: 你在面板中选择删除后，可以用弹窗确认；取消回到面板，确认则关闭两层。
+          zh-Hant: 你在面板中選擇刪除後，可以用彈窗確認；取消回到面板，確認則關閉兩層。
+          en: After choosing delete in the sheet, you can confirm with an alert; cancel returns to the sheet, and confirm closes both layers.
+          ar: اختر الحذف في اللوحة لفتح تنبيه التأكيد. يعيدك الإلغاء إلى اللوحة، ويغلق التأكيد الطبقتين.
+        options: []
+  toast:
+    purpose:
+      zh-Hans: 提示事件结果
+      zh-Hant: 提示事件結果
+      en: Reports the result of an event
+      ar: يعرض نتيجة إجراء
+    cards:
+      - id: feedback
+        source: ToastRecipes.swift#saved
+        title:
+          zh-Hans: 成功提示
+          zh-Hant: 成功提示
+          en: Success notification
+          ar: إشعار النجاح
+        description:
+          zh-Hans: 你可以运行本示例，查看一条自动消失的通知，页面仍然可以操作。
+          zh-Hant: 你可以執行本範例，查看一則自動消失的通知，頁面仍然可以操作。
+          en: You can run this example to see a notification that closes by itself while the page stays usable.
+          ar: شغّل المثال لعرض إشعار يختفي تلقائياً مع إمكان مواصلة استخدام الصفحة.
+        options: []
+      - id: summary
+        source: ToastRecipes.swift#rich
+        title:
+          zh-Hans: 图标、标题与正文
+          zh-Hant: 圖示、標題與正文
+          en: Icon, title, and message
+          ar: أيقونة وعنوان ونص
+        description:
+          zh-Hans: 同时显示图标、标题与正文，观察正文随可用宽度换行。
+          zh-Hant: 同時顯示圖示、標題與正文，觀察正文隨可用寬度換行。
+          en: Show an icon, title, and message together, and see how the message wraps to the available width.
+          ar: اعرض الأيقونة والعنوان والنص معاً، ولاحظ التفاف النص بحسب العرض المتاح.
+        options: []
+      - id: duration
+        source: ToastRecipes.swift#duration
+        title:
+          zh-Hans: 通知时长
+          zh-Hant: 通知時長
+          en: Notification duration
+          ar: مدة الإشعار
+        description:
+          zh-Hans: 你可以切换停留时长，查看横幅何时自动关闭。
+          zh-Hant: 你可以切換停留時間，查看橫幅何時自動關閉。
+          en: You can switch how long the Toast stays before it closes by itself.
+          ar: غيّر المدة التي تبقى فيها اللافتة ظاهرة قبل أن تختفي تلقائياً.
+        options:
+          - key: duration
+            title:
+              zh-Hans: 时长
+              zh-Hant: 時長
+              en: Duration
+              ar: مدة العرض
+            values:
+              - value: seconds3
+                label: { zh-Hans: 3 秒, zh-Hant: 3 秒, en: 3 seconds, ar: ٣ ثوانٍ }
+              - value: seconds5
+                label: { zh-Hans: 5 秒, zh-Hant: 5 秒, en: 5 seconds, ar: ٥ ثوانٍ }
+              - value: seconds10
+                label: { zh-Hans: 10 秒, zh-Hant: 10 秒, en: 10 seconds, ar: ١٠ ثوانٍ }
+              - value: persistent
+                label: { zh-Hans: 不自动关闭, zh-Hant: 不自動關閉, en: Stays until dismissed, ar: يبقى حتى إغلاقه }
+            default: seconds10
+      - id: tapAction
+        source: ToastRecipes.swift#details
+        title:
+          zh-Hans: 点击通知
+          zh-Hant: 點擊通知
+          en: Tap the Toast
+          ar: الضغط على الإشعار
+        description:
+          zh-Hans: 你可以点击横幅，打开导出报告，横幅随之关闭。
+          zh-Hant: 你可以點擊橫幅，開啟匯出報告，橫幅隨之關閉。
+          en: You can tap the banner to open the export report, and the banner closes at the same time.
+          ar: اضغط على اللافتة لفتح تقرير التصدير وإغلاق اللافتة في الوقت نفسه.
+        options: []
+      - id: multiple
+        source: ToastRecipes.swift#stack
+        title:
+          zh-Hans: 多条通知
+          zh-Hant: 多則通知
+          en: Multiple notifications
+          ar: إشعارات متعددة
+        description:
+          zh-Hans: 你可以同时显示三条通知，关闭其中一条，观察其余通知的位置。
+          zh-Hant: 你可以同時顯示三則通知，關閉其中一則，觀察其餘通知的位置。
+          en: You can show three notifications at once, dismiss one, and watch the others move.
+          ar: اعرض ثلاثة إشعارات معاً ثم أغلق أحدها ولاحظ انتقال الإشعارين الآخرين.
+        options: []
+      - id: updateByID
+        source: ToastRecipes.swift#transfer
+        title:
+          zh-Hans: 按 ID 更新
+          zh-Hant: 依 ID 更新
+          en: Update by ID
+          ar: التحديث بالمعرّف
+        description:
+          zh-Hans: 首次运行显示下载进度，通知仍在显示时再次运行，会按同一个 ID 原位更新为完成。
+          zh-Hant: 首次執行顯示下載進度，通知仍在顯示時再次執行，會依同一個 ID 原位更新為完成。
+          en: The first run shows download progress. Run again while the notification is visible to update it to completed using the same ID.
+          ar: يعرض التشغيل الأول تقدّم التنزيل. أعد التشغيل أثناء ظهور الإشعار لتحديثه إلى حالة الاكتمال بالمعرّف نفسه.
+        options: []
+      - id: undoCountdown
+        source: ToastRecipes.swift#undo
+        title:
+          zh-Hans: 撤销与倒计时
+          zh-Hant: 撤銷與倒數計時
+          en: Undo and countdown
+          ar: التراجع والعد التنازلي
+        description:
+          zh-Hans: 你可以归档录音后在六秒内撤销，也可以取消发送前的倒计时。
+          zh-Hant: 你可以歸檔錄音後在六秒內撤銷，也可以取消傳送前的倒數計時。
+          en: You can archive a recording and undo it within six seconds, or cancel a send before its countdown ends.
+          ar: أرشف تسجيلاً وتراجع عن الأرشفة خلال ست ثوانٍ، أو ألغِ الإرسال قبل نهاية العد التنازلي.
+        options:
+          - key: sample
+            title:
+              zh-Hans: 示例
+              zh-Hant: 範例
+              en: Sample
+              ar: المثال
+            values:
+              - value: undo
+                label: { zh-Hans: 归档后撤销, zh-Hant: 歸檔後撤銷, en: Undo after archiving, ar: التراجع عن الأرشفة }
+              - value: countdown
+                label: { zh-Hans: 定时发送与取消, zh-Hant: 定時傳送與取消, en: Timed send and cancel, ar: الإرسال المؤقّت وإلغاؤه }
+            default: undo
+      - id: locked
+        source: ToastRecipes.swift#swipe
+        title:
+          zh-Hans: 禁止手势关闭
+          zh-Hant: 禁止手勢關閉
+          en: Prevent swipe dismissal
+          ar: منع الإغلاق بالسحب
+        description:
+          zh-Hans: 关闭锁定时可上滑移除通知；开启锁定后，上滑无效，需点击关闭按钮。
+          zh-Hant: 關閉鎖定時可上滑移除通知；開啟鎖定後，上滑無效，需點擊關閉按鈕。
+          en: Swipe up to dismiss when unlocked. When locked, swiping has no effect; use the Close button.
+          ar: اسحب لأعلى لإغلاق الإشعار عند إلغاء القفل. عند القفل، لا يؤثر السحب؛ استخدم زر الإغلاق.
+        options:
+          - key: locked
+            title:
+              zh-Hans: 锁定
+              zh-Hant: 鎖定
+              en: Locked
+              ar: مقفل
+            values:
+              - value: "no"
+                label: { zh-Hans: 否, zh-Hant: 否, en: No, ar: لا }
+              - value: "yes"
+                label: { zh-Hans: 是, zh-Hant: 是, en: Yes, ar: نعم }
+            default: "no"
+      - id: layout
+        source: ToastRecipes.swift#layout
+        title:
+          zh-Hans: 内边距与圆角
+          zh-Hant: 內邊距與圓角
+          en: Padding and corner radius
+          ar: الحواف الداخلية واستدارة الزوايا
+        description:
+          zh-Hans: 调整内边距与圆角，观察文字区域和卡片背景形状的变化。
+          zh-Hant: 調整內距與圓角，觀察文字區域和卡片背景形狀的變化。
+          en: Adjust padding and corner radius to compare the text area and the shape of the card background.
+          ar: غيّر الحواف الداخلية واستدارة الزوايا لمقارنة مساحة النص وشكل خلفية البطاقة.
+        options:
+          - key: contentInsets
+            title:
+              zh-Hans: 内边距
+              zh-Hant: 內距
+              en: Content insets
+              ar: الهوامش الداخلية
+            values:
+              - value: compact
+                label: { zh-Hans: 紧凑, zh-Hant: 緊湊, en: Compact, ar: ضيقة }
+              - value: regular
+                label: { zh-Hans: 默认, zh-Hant: 預設, en: Default, ar: افتراضية }
+              - value: roomy
+                label: { zh-Hans: 宽松, zh-Hant: 寬鬆, en: Roomy, ar: واسعة }
+            default: regular
+          - key: cornerRadius
+            title:
+              zh-Hans: 圆角
+              zh-Hant: 圓角
+              en: Corner radius
+              ar: نصف قطر الزوايا
+            values:
+              - value: radius8
+                label: { zh-Hans: 8 点, zh-Hant: 8 點, en: 8 pt, ar: ٨ نقاط }
+              - value: radius16
+                label: { zh-Hans: 16 点, zh-Hant: 16 點, en: 16 pt, ar: ١٦ نقطة }
+              - value: radius24
+                label: { zh-Hans: 24 点, zh-Hant: 24 點, en: 24 pt, ar: ٢٤ نقطة }
+            default: radius16
+      - id: customContent
+        source: ToastRecipes.swift#custom
+        title:
+          zh-Hans: 自定义视图
+          zh-Hant: 自訂檢視
+          en: Custom view
+          ar: عرض مخصّص
+        description:
+          zh-Hans: 使用 SwiftUI 视图组合图标、标题和副标题，点击关闭按钮移除通知。
+          zh-Hant: 使用 SwiftUI 檢視組合圖示、標題和副標題，點擊關閉按鈕移除通知。
+          en: Combine an icon, title, and subtitle in a SwiftUI view, then use Close to dismiss the notification.
+          ar: اجمع أيقونة وعنواناً وعنواناً فرعياً في عرض SwiftUI، ثم اضغط على إغلاق لإزالة الإشعار.
+        options: []
+      - id: alongsideCapsule
+        source: ToastRecipes.swift#alongsideCapsule
+        title:
+          zh-Hans: 与胶囊共存
+          zh-Hant: 與膠囊共存
+          en: Alongside a Capsule
+          ar: العرض مع كبسولة
+        description:
+          zh-Hans: 先显示通知，再显示胶囊：顶部胶囊出现时通知下移，消失后复位；中部与底部胶囊不影响通知位置。
+          zh-Hant: 先顯示通知，再顯示膠囊：頂部膠囊出現時通知下移，消失後復位；中部與底部膠囊不影響通知位置。
+          en: Show a notification followed by a Capsule. A top Capsule moves the notification down until it disappears; middle and bottom Capsules leave it in place.
+          ar: اعرض إشعاراً ثم كبسولة. تدفع الكبسولة العلوية الإشعار لأسفل حتى تختفي، أما الكبسولة الوسطى أو السفلية فلا تغيّر موضعه.
+        options:
+          - key: capsulePosition
+            title:
+              zh-Hans: 胶囊位置
+              zh-Hant: 膠囊位置
+              en: Capsule position
+              ar: موضع الكبسولة
+            note: 只有顶部胶囊会和通知挤占同一区域，中央与底部的胶囊不影响通知位置
+            values:
+              - value: top
+                label: { zh-Hans: 顶部, zh-Hant: 頂部, en: Top, ar: الأعلى }
+              - value: middle
+                label: { zh-Hans: 中央, zh-Hant: 中央, en: Middle, ar: الوسط }
+              - value: bottom
+                label: { zh-Hans: 底部, zh-Hant: 底部, en: Bottom, ar: الأسفل }
+            default: top
