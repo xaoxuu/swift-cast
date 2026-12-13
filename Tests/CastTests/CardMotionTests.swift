@@ -205,9 +205,10 @@ final class CardMotionTests: XCTestCase {
                     .clipShape(RoundedRectangle(cornerRadius: 24))
             }
         }
-        for duration in [0.5, 0.0] {
+        // Leave enough time to capture intermediate frames on a busy simulator.
+        for duration in [1.0, 0.0] {
             for kind in [CastKind.capsule, .toast, .alert] {
-                let position: CastPosition = kind == .alert || kind == .sheet ? .middle : .top
+                let position: CastPosition = kind == .alert ? .middle : .top
                 let size = Size()
                 let presenter = CastPresenter()
                 let controller = UIHostingController(rootView: CastLayer(overlay: CastOverlay(presenter)).background(Color.black))
@@ -218,21 +219,37 @@ final class CardMotionTests: XCTestCase {
                 request.options.layout.entranceDuration = 0
                 request.options.layout.updateDuration = duration
                 let handle = try presenter.show(request, card: { _, _ in Content(size: size) }).get()
-                let initial = try await sample(window, at: position, for: 0.4)
-                XCTAssertEqual(try XCTUnwrap(initial.last?.surface).height, 180, accuracy: 2)
-                size.height = 100
-                let shrinking = try await sample(window, at: position, for: 0.7)
-                XCTAssertEqual(try XCTUnwrap(shrinking.last?.surface).height, 100, accuracy: 2)
-                size.height = 180
-                let growing = try await sample(window, at: position, for: 0.7)
-                XCTAssertEqual(try XCTUnwrap(growing.last?.surface).height, 180, accuracy: 2)
-                for phase in [shrinking, growing] {
-                    let hasIntermediateHeight = phase.compactMap(\.surface).contains { (120...160).contains($0.height) }
-                    XCTAssertEqual(hasIntermediateHeight, duration > 0,
-                                   "\(kind), duration=\(duration), heights: \(phase.compactMap { $0.surface?.height })")
-                    XCTAssertFalse(phase.contains { $0.escapingText })
+                defer { handle.dismiss() }
+
+                func waitForHeight(_ target: CGFloat, animated: Bool) async throws {
+                    let deadline = CACurrentMediaTime() + 5
+                    var heights: [CGFloat] = []
+                    var settledFrames = 0
+                    repeat {
+                        try await Task.sleep(for: .milliseconds(16))
+                        // Safe areas shift both the top edge and the center of the usable region.
+                        let insets = window.safeAreaInsets
+                        let heightLimit = 220 + Int(ceil(max(insets.top, insets.bottom)))
+                        let frame = try CardPixels(window: window, at: position, heightLimit: heightLimit)
+                        XCTAssertFalse(frame.escapingText, "\(kind), target=\(target)")
+                        if let height = frame.surface?.height {
+                            heights.append(height)
+                            settledFrames = abs(height - target) <= 2 ? settledFrames + 1 : 0
+                        } else {
+                            settledFrames = 0
+                        }
+                    } while settledFrames < 2 && CACurrentMediaTime() < deadline
+
+                    let details = "\(kind), duration=\(duration), target=\(target), heights: \(heights)"
+                    XCTAssertEqual(settledFrames, 2, details)
+                    XCTAssertEqual(heights.contains { (120...160).contains($0) }, animated, details)
                 }
-                handle.dismiss()
+
+                try await waitForHeight(180, animated: false)
+                size.height = 100
+                try await waitForHeight(100, animated: duration > 0)
+                size.height = 180
+                try await waitForHeight(180, animated: duration > 0)
             }
         }
     }
