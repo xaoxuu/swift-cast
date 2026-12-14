@@ -9,21 +9,15 @@ final class GuidelineCardTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    private func launch(_ language: String, locale: String = "en_US", interfaceStyle: String = "Light", extraArguments: [String] = []) {
-        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, "-AppleInterfaceStyle", interfaceStyle] + extraArguments
+    private func launch(_ language: String, locale: String = "en_US", extraArguments: [String] = []) {
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale] + extraArguments
         app.launch()
         XCTAssertTrue(app.buttons["run.Capsule.appearance"].waitForExistence(timeout: 8))
     }
 
     func testTabInitialsAndInactiveInkInBothAppearances() throws {
-        let device = XCUIDevice.shared
-        let original = device.appearance
-        defer { device.appearance = original }
-        for appearance in [XCUIDevice.Appearance.light, .dark] {
-            app.terminate()
-            device.appearance = appearance
-            let dark = appearance == .dark
-            launch("en", interfaceStyle: dark ? "Dark" : "Light")
+        for dark in [false, true] {
+            launch("en", extraArguments: ["-CastTestAppearance", dark ? "dark" : "light"])
             var previous = app.buttons["tab.Alert"]
             for family in ["Capsule", "Toast", "Sheet", "Alert"] {
                 let tab = app.buttons["tab." + family]
@@ -49,19 +43,18 @@ final class GuidelineCardTests: XCTestCase {
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         var orangeColumns = IndexSet()
-        var suffix = [UInt8]()
+        // The padded corner must match the requested canvas before measuring the glyphs.
+        XCTAssertTrue(dark ? bytes[0] < 50 : bytes[0] > 220,
+                      "\(tab.identifier), dark=\(dark), background=\(bytes[0])", file: file, line: line)
+        var suffixInk: UInt8 = dark ? 0 : 255
         for y in 0..<image.height {
             for x in 0..<image.width {
                 let offset = (y * image.width + x) * 4
                 let red = bytes[offset], blue = bytes[offset + 2]
                 if Int(red) - Int(blue) > 120 { orangeColumns.insert(x) }
-                if x >= image.width / 3 { suffix.append(red) }
+                if x >= image.width / 3 { suffixInk = dark ? max(suffixInk, red) : min(suffixInk, red) }
             }
         }
-        // Measure the strongest 1% of the suffix instead of a single outlier pixel.
-        suffix.sort()
-        let tail = suffix.count / 100
-        let suffixInk = suffix[dark ? suffix.count - 1 - tail : tail]
         let details = "\(tab.identifier), dark=\(dark), selected=\(selected), ink=\(suffixInk)"
         XCTAssertEqual(!orangeColumns.isEmpty, selected, tab.identifier, file: file, line: line)
         XCTAssertLessThan(orangeColumns.last ?? 0, image.width / 3, tab.identifier, file: file, line: line)

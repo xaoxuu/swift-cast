@@ -19,11 +19,24 @@ struct GuidelineApp: App {
         return .window
     }
 
+    #if DEBUG
+    private var testColorScheme: ColorScheme? {
+        switch UserDefaults.standard.string(forKey: "CastTestAppearance") {
+        case "light": .light
+        case "dark": .dark
+        default: nil
+        }
+    }
+    #endif
+
     var body: some Scene {
         WindowGroup("Guideline") {
             CastHost(placement: hostPlacement) { presenter in
                 GuidelineCatalog(presenter: presenter)
             }
+            #if DEBUG
+            .preferredColorScheme(testColorScheme)
+            #endif
             #if os(macOS)
             .frame(minWidth: 480, minHeight: 560)
             #endif
