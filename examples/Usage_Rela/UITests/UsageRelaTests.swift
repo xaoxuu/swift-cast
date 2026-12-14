@@ -207,16 +207,24 @@ final class UsageRelaTests: XCTestCase {
     private func scrollTo(_ button: XCUIElement) {
         guard !button.exists || !button.isHittable else { return }
         let list = app.collectionViews.firstMatch
-        for _ in 0..<4 where !button.exists || !button.isHittable { list.swipeDown() }
-        for _ in 0..<6 where !button.exists || !button.isHittable { list.swipeUp() }
+        for _ in 0..<4 {
+            list.swipeDown()
+            if button.exists && button.isHittable { return }
+        }
+        for _ in 0..<6 {
+            list.swipeUp()
+            if button.exists && button.isHittable { return }
+        }
     }
 
     private func waitForResult(_ text: String, in example: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons["run." + example]
         if !button.exists { scrollTo(button) }
+        // A single accessibility snapshot after rotation can outlast the predicate timeout.
+        if button.exists, button.value as? String == text { return }
         let matches = NSPredicate(format: "value == %@", text)
         let outcome = XCTNSPredicateExpectation(predicate: matches, object: button)
-        guard XCTWaiter.wait(for: [outcome], timeout: 5) == .completed else {
+        guard XCTWaiter.wait(for: [outcome], timeout: 15) == .completed else {
             capture("操作结果 " + example)
             XCTFail("Expected \(text)\n" + app.debugDescription, file: file, line: line)
             return

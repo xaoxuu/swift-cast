@@ -397,7 +397,8 @@ final class GuidelineCardTests: XCTestCase {
         let codeButton = app.buttons["code.Alert.confirmActions"]
         reveal(codeButton)
         codeButton.tap()
-        waitForArrival(app.buttons["الملف الكامل"])
+        let fullFile = app.buttons["الملف الكامل"]
+        XCTAssertTrue(fullFile.exists || fullFile.waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["sourceCode"].label.contains("contentAlignment"))
         app.buttons["تم"].tap()
         app.buttons["tab.Sheet"].tap()
