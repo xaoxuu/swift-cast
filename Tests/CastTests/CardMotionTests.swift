@@ -239,40 +239,17 @@ final class CardMotionTests: XCTestCase {
                 defer { handle.dismiss() }
 
                 func waitForHeight(_ target: CGFloat, animated: Bool) async throws {
-                    func snapshot() async throws -> CardSnapshot {
-                        try await Task.sleep(for: .milliseconds(16))
-                        // Safe areas shift both the top edge and the center of the usable region.
-                        let insets = window.safeAreaInsets
-                        let heightLimit = 220 + Int(ceil(max(insets.top, insets.bottom)))
-                        return try CardSnapshot(window: window, at: position, heightLimit: heightLimit)
-                    }
-
-                    // Scanning every pixel between frames can stall the main actor for most
-                    // of the transition. Keep only the animation's snapshots for later analysis.
-                    var transition: [CardSnapshot] = []
-                    let captureUntil = CACurrentMediaTime() + (animated ? duration : 0)
-                    while CACurrentMediaTime() < captureUntil {
-                        transition.append(try await snapshot())
-                    }
-
-                    func height(of snapshot: CardSnapshot) throws -> CGFloat? {
-                        let frame = try CardPixels(snapshot: snapshot)
-                        XCTAssertFalse(frame.escapingText, "\(kind), target=\(target)")
-                        return frame.surface?.height
-                    }
-                    let deadline = CACurrentMediaTime() + 5
-                    var settling: [CGFloat] = []
                     var settledFrames = 0
-                    repeat {
-                        if let value = try await height(of: snapshot()) {
-                            settling.append(value)
-                            settledFrames = abs(value - target) <= 2 ? settledFrames + 1 : 0
+                    let phase = try await sample(window, at: position, for: animated ? duration : 0) { frame in
+                        if let height = frame.surface?.height, abs(height - target) <= 2 {
+                            settledFrames += 1
                         } else {
                             settledFrames = 0
                         }
-                    } while settledFrames < 2 && CACurrentMediaTime() < deadline
-
-                    let heights = try transition.compactMap { try height(of: $0) } + settling
+                        return settledFrames == 2
+                    }
+                    XCTAssertFalse(phase.contains { $0.escapingText }, "\(kind), target=\(target)")
+                    let heights = phase.compactMap { $0.surface?.height }
                     let details = "\(kind), duration=\(duration), target=\(target), heights: \(heights)"
                     XCTAssertEqual(settledFrames, 2, details)
                     XCTAssertEqual(hasIntermediateHeight(heights, from: 100, to: 180), animated, details)
@@ -316,14 +293,20 @@ final class CardMotionTests: XCTestCase {
         let firstFrame = try XCTUnwrap(entering.last?.surface, "The first capsule never appeared")
         let cover = try presenter.show(capsule("正在同步整个录音项目，请稍候")).get()
         XCTAssertFalse(first.isVisible)
-        let growing = try await sample(window, for: 1.0, cornerRadius: 32)
-        cover.update(capsule("好").model)
-        let shrinking = try await sample(window, for: 0.85, cornerRadius: 32)
-        cover.dismiss()
-        let leaving = try await sample(window, for: 0.55, cornerRadius: 32)
-
-        let short = try XCTUnwrap(shrinking.last?.surface)
+        let growing = try await sample(window, for: 1.0, cornerRadius: 32) {
+            guard let surface = $0.surface else { return false }
+            return surface.width > firstFrame.width + 60 && surface.minY < firstFrame.minY - 8
+        }
         let long = try XCTUnwrap(growing.last?.surface)
+        cover.update(capsule("好").model)
+        let shrinking = try await sample(window, for: 0.85, cornerRadius: 32) {
+            guard let surface = $0.surface else { return false }
+            return surface.width < long.width - 60
+        }
+        let short = try XCTUnwrap(shrinking.last?.surface)
+        cover.dismiss()
+        let leaving = try await sample(window, for: 0.55, cornerRadius: 32) { $0.surface == nil }
+
         XCTAssertGreaterThan(long.width, short.width + 60)
         for phase in [growing, shrinking] {
             XCTAssertTrue(phase.contains { sample in
@@ -362,10 +345,10 @@ final class CardMotionTests: XCTestCase {
             request.options.layout.entranceDuration = 0.6
             request.options.layout.exitDuration = 0.45
             let handle = try presenter.show(request).get()
-            let entering = try await sample(window, at: position, for: 0.85)
+            let entering = try await sample(window, at: position, for: 0.85) { $0.surface != nil && $0.hasText }
             let settled = try XCTUnwrap(entering.last?.surface, "Missing \(kind)")
             handle.dismiss()
-            let leaving = try await sample(window, at: position, for: 0.65)
+            let leaving = try await sample(window, at: position, for: 0.65) { $0.surface == nil }
             for phase in [entering, leaving] {
                 let frames = phase.compactMap(\.surface)
                 XCTAssertTrue(phase.contains { $0.hasText }, "Missing text in \(kind)")
@@ -390,17 +373,39 @@ final class CardMotionTests: XCTestCase {
     }
 
     private func sample(_ window: UIWindow, at position: CastPosition = .bottom, for duration: TimeInterval,
-                        cornerRadius: CGFloat? = nil, until ready: (CardPixels) -> Bool = { _ in true }) async throws -> [CardPixels] {
-        let deadline = CACurrentMediaTime() + duration
-        var samples: [CardPixels] = []
+                        cornerRadius: CGFloat? = nil, until ready: (CardPixels) -> Bool) async throws -> [CardPixels] {
+        func snapshot() async throws -> CardSnapshot {
+            try await Task.sleep(for: .milliseconds(16))
+            // Safe areas shift both the top edge and the center of the usable region.
+            let insets = window.safeAreaInsets
+            let heightLimit = 220 + Int(ceil(max(insets.top, insets.bottom)))
+            return try CardSnapshot(window: window, at: position, heightLimit: heightLimit)
+        }
+
+        // Scanning pixels during the transition can starve the next frame on a busy simulator.
+        // Capture the whole phase, then poll the endpoint before analyzing the earlier frames.
+        var transition: [CardSnapshot] = []
+        let captureUntil = CACurrentMediaTime() + duration
+        while CACurrentMediaTime() < captureUntil {
+            transition.append(try await snapshot())
+        }
+        var settling: [CardPixels] = []
+        let deadline = CACurrentMediaTime() + 5
         repeat {
-            try await Task.sleep(nanoseconds: 16_000_000)
-            let frame = try CardPixels(window: window, at: position, cornerRadius: cornerRadius)
-            samples.append(frame)
-            if CACurrentMediaTime() >= deadline && ready(frame) { return samples }
-        } while CACurrentMediaTime() < deadline + 5
-        XCTFail("Timed out waiting for the card, heights: \(samples.compactMap { $0.surface?.height })")
-        return samples
+            let frame = try await CardPixels(snapshot: snapshot(), cornerRadius: cornerRadius)
+            settling.append(frame)
+            if ready(frame) {
+                let frames = try await Self.analyze(transition, cornerRadius: cornerRadius)
+                return frames + settling
+            }
+        } while CACurrentMediaTime() < deadline
+        XCTFail("Timed out waiting for the card, last frames: \(settling.suffix(5).map { $0.surface as Any })")
+        return settling
+    }
+
+    // Keep SwiftUI's frame clock running between consecutive phases.
+    private nonisolated static func analyze(_ snapshots: [CardSnapshot], cornerRadius: CGFloat?) async throws -> [CardPixels] {
+        try snapshots.map { try CardPixels(snapshot: $0, cornerRadius: cornerRadius) }
     }
 }
 
@@ -444,7 +449,7 @@ struct CardPixels {
                       measureInkBands: measureInkBands, cornerRadius: cornerRadius)
     }
 
-    @MainActor fileprivate init(snapshot: CardSnapshot, measureInkBands: Bool = false, cornerRadius: CGFloat? = nil) throws {
+    fileprivate init(snapshot: CardSnapshot, measureInkBands: Bool = false, cornerRadius: CGFloat? = nil) throws {
         let width = snapshot.image.width, height = snapshot.image.height, originY = snapshot.originY
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),

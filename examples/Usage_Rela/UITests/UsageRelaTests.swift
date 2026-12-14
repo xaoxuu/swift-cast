@@ -22,8 +22,10 @@ final class UsageRelaTests: XCTestCase {
         XCTAssertTrue(feedback.waitForNonExistence(timeout: 5))
 
         pressInList("模拟列表加载失败")
-        XCTAssertTrue(error.waitForExistence(timeout: 3))
-        XCTAssertEqual(error.label, "直播列表加载失败")
+        // The four-second toast may already be visible when XCTest finishes the tap.
+        let listError = app.staticTexts.matching(identifier: "feedback.error")
+            .matching(NSPredicate(format: "label == %@", "直播列表加载失败")).firstMatch
+        XCTAssertTrue(listError.exists || listError.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["重试"].exists)
         capture("列表加载错误")
     }
