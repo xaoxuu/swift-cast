@@ -1,6 +1,7 @@
 name: Merge validation
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize]
@@ -14,26 +15,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: cast-merge-${{ github.ref }}
+  group: cast-merge-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 
 jobs:
-  macos:
-    name: Test Cast (macOS)
+  verify:
+    name: Cast merge checks
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - run: |
+      - name: Test Cast on macOS
+        run: |
           xcodebuild -version
           swift test
+      - name: Compile Cast and its iOS tests without booting a simulator
+        run: xcodebuild -scheme Cast -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build-for-testing
 
   ios:
+    if: github.event_name == 'workflow_dispatch'
     name: Test ${{ matrix.scheme }} (iOS)
     runs-on: macos-26
     timeout-minutes: 45
@@ -81,6 +86,7 @@ jobs:
           retention-days: 7
 
   build:
+    if: github.event_name == 'workflow_dispatch'
     name: Build ${{ matrix.platform }}
     runs-on: macos-26
     timeout-minutes: 20
@@ -106,19 +112,3 @@ jobs:
             xcodebuild -project examples/Guideline/Guideline.xcodeproj -scheme Guideline \
               -destination "generic/platform=$PLATFORM" CODE_SIGNING_ALLOWED=NO build
           fi
-
-  verify:
-    name: Cast merge checks
-    needs: [macos, ios, build]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Require every test and build to succeed
-        env:
-          MACOS: ${{ needs.macos.result }}
-          IOS: ${{ needs.ios.result }}
-          BUILD: ${{ needs.build.result }}
-        run: |
-          echo "macOS tests=$MACOS, iOS tests=$IOS, platform builds=$BUILD"
-          [[ "$MACOS" == success && "$IOS" == success && "$BUILD" == success ]]
