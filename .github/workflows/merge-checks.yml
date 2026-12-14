@@ -43,12 +43,25 @@ jobs:
         scheme: [Guideline, Usage_Rela, Cast]
     env:
       SCHEME: ${{ matrix.scheme }}
-      IOS_DESTINATION: platform=iOS Simulator,name=iPhone Air,OS=latest
+      IOS_DEVICE: iPhone Air
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      - name: Wait for CoreSimulator to register the test device
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          until xcrun simctl list devices available --json | jq -e --arg name "$IOS_DEVICE" 'any(.devices[][]; .name == $name)' >/dev/null; do
+            if (( SECONDS >= 180 )); then
+              echo "::error::No available $IOS_DEVICE simulator"
+              xcrun simctl list
+              exit 1
+            fi
+            sleep 5
+          done
       - name: Run tests on a dedicated simulator
+        id: tests
         shell: bash
         run: |
           project=()
@@ -56,10 +69,11 @@ jobs:
             project=(-project "examples/$SCHEME/$SCHEME.xcodeproj")
           fi
           mkdir -p "$RUNNER_TEMP/test-results"
-          xcodebuild "${project[@]}" -scheme "$SCHEME" -destination "$IOS_DESTINATION" \
+          xcodebuild "${project[@]}" -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,name=$IOS_DEVICE,OS=latest" -destination-timeout 180 \
             -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/test-results/$SCHEME.xcresult" test
       - name: Save failed test results and screenshots
-        if: failure()
+        if: failure() && steps.tests.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.scheme }}-ios-${{ github.run_attempt }}
