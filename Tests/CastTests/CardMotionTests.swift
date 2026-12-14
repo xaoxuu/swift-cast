@@ -239,24 +239,40 @@ final class CardMotionTests: XCTestCase {
                 defer { handle.dismiss() }
 
                 func waitForHeight(_ target: CGFloat, animated: Bool) async throws {
-                    let deadline = CACurrentMediaTime() + 5
-                    var heights: [CGFloat] = []
-                    var settledFrames = 0
-                    repeat {
+                    func snapshot() async throws -> CardSnapshot {
                         try await Task.sleep(for: .milliseconds(16))
                         // Safe areas shift both the top edge and the center of the usable region.
                         let insets = window.safeAreaInsets
                         let heightLimit = 220 + Int(ceil(max(insets.top, insets.bottom)))
-                        let frame = try CardPixels(window: window, at: position, heightLimit: heightLimit)
+                        return try CardSnapshot(window: window, at: position, heightLimit: heightLimit)
+                    }
+
+                    // Scanning every pixel between frames can stall the main actor for most
+                    // of the transition. Keep only the animation's snapshots for later analysis.
+                    var transition: [CardSnapshot] = []
+                    let captureUntil = CACurrentMediaTime() + (animated ? duration : 0)
+                    while CACurrentMediaTime() < captureUntil {
+                        transition.append(try await snapshot())
+                    }
+
+                    func height(of snapshot: CardSnapshot) throws -> CGFloat? {
+                        let frame = try CardPixels(snapshot: snapshot)
                         XCTAssertFalse(frame.escapingText, "\(kind), target=\(target)")
-                        if let height = frame.surface?.height {
-                            heights.append(height)
-                            settledFrames = abs(height - target) <= 2 ? settledFrames + 1 : 0
+                        return frame.surface?.height
+                    }
+                    let deadline = CACurrentMediaTime() + 5
+                    var settling: [CGFloat] = []
+                    var settledFrames = 0
+                    repeat {
+                        if let value = try await height(of: snapshot()) {
+                            settling.append(value)
+                            settledFrames = abs(value - target) <= 2 ? settledFrames + 1 : 0
                         } else {
                             settledFrames = 0
                         }
                     } while settledFrames < 2 && CACurrentMediaTime() < deadline
 
+                    let heights = try transition.compactMap { try height(of: $0) } + settling
                     let details = "\(kind), duration=\(duration), target=\(target), heights: \(heights)"
                     XCTAssertEqual(settledFrames, 2, details)
                     XCTAssertEqual(hasIntermediateHeight(heights, from: 100, to: 180), animated, details)
@@ -388,18 +404,11 @@ final class CardMotionTests: XCTestCase {
     }
 }
 
-/// Sample the card’s region in the hosting window’s rendered layer. Compare ink against the surface on
-/// each scanline so a rectangular bounding box cannot hide text outside a rounded corner.
-struct CardPixels {
-    var surface: CGRect?
-    var ink: CGRect?
-    var inkBands: [CGRect] = []
-    var hasText: Bool { ink != nil }
-    var escapingText = false
-    var progressPixels = 0
+private struct CardSnapshot {
+    let image: CGImage
+    let originY: Int
 
-    @MainActor init(window: UIWindow, at position: CastPosition, heightLimit: Int = 220, measureInkBands: Bool = false,
-                   cornerRadius: CGFloat? = nil) throws {
+    @MainActor init(window: UIWindow, at position: CastPosition, heightLimit: Int) throws {
         let width = Int(window.bounds.width)
         let height = min(heightLimit, Int(window.bounds.height))
         let originY: Int
@@ -410,14 +419,37 @@ struct CardPixels {
         }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
+        self.originY = originY
         let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { rendering in
             rendering.cgContext.translateBy(x: 0, y: -CGFloat(originY))
             (window.layer.presentation() ?? window.layer).render(in: rendering.cgContext)
         }
+        self.image = try XCTUnwrap(image.cgImage)
+    }
+}
+
+/// Compare ink against the surface on each scanline so a rectangular bounding box
+/// cannot hide text outside a rounded corner.
+struct CardPixels {
+    var surface: CGRect?
+    var ink: CGRect?
+    var inkBands: [CGRect] = []
+    var hasText: Bool { ink != nil }
+    var escapingText = false
+    var progressPixels = 0
+
+    @MainActor init(window: UIWindow, at position: CastPosition, heightLimit: Int = 220, measureInkBands: Bool = false,
+                   cornerRadius: CGFloat? = nil) throws {
+        try self.init(snapshot: CardSnapshot(window: window, at: position, heightLimit: heightLimit),
+                      measureInkBands: measureInkBands, cornerRadius: cornerRadius)
+    }
+
+    @MainActor fileprivate init(snapshot: CardSnapshot, measureInkBands: Bool = false, cornerRadius: CGFloat? = nil) throws {
+        let width = snapshot.image.width, height = snapshot.image.height, originY = snapshot.originY
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
                                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
-        context.draw(try XCTUnwrap(image.cgImage), in: CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(snapshot.image, in: CGRect(x: 0, y: 0, width: width, height: height))
         let rgba = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         var inkEdges: [CGPoint] = []
         for y in 0..<height {

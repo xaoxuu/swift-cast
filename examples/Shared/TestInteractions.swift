@@ -10,12 +10,12 @@ extension XCTestCase {
 
     // A moving control can change coordinates between XCTest's lookup and its synthesized tap.
     // These flows exercise the controls after arrival. CardMotionTests covers the intervening frames.
-    @MainActor func tapAfterArrival(_ element: XCUIElement) {
-        waitForArrival(element)
+    @MainActor func tapAfterArrival(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        waitForArrival(element, file: file, line: line)
         element.tap()
     }
 
-    @MainActor func waitForArrival(_ element: XCUIElement) {
+    @MainActor func waitForArrival(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         var lastFrame = CGRect.null
         var lastMove = ProcessInfo.processInfo.systemUptime
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -28,6 +28,8 @@ extension XCTestCase {
             }
             return now - lastMove >= 0.12
         }, object: nil)
-        wait(for: [settled], timeout: 5)
+        if XCTWaiter.wait(for: [settled], timeout: 15) != .completed {
+            XCTFail("Control did not settle: \(element), last frame: \(lastFrame)", file: file, line: line)
+        }
     }
 }

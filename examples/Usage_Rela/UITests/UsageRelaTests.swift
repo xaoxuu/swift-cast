@@ -161,11 +161,15 @@ final class UsageRelaTests: XCTestCase {
         let picker = app.segmentedControls.firstMatch
         XCTAssertTrue(code.waitForExistence(timeout: 3))
         app.buttons["完整文件"].tap()
+        XCTAssertTrue(code.label.contains("final class LiveRoomExamples"))
+        waitForArrival(picker)
         let pickerInset = picker.frame.minX - code.frame.minX
 
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
+            waitForArrival(picker)
             let window = app.windows.firstMatch.frame
+            XCTAssertEqual(window.width > window.height, orientation.isLandscape)
             let viewport = scroll.frame
             XCTAssertEqual(viewport.minX, window.minX, accuracy: 1)
             XCTAssertEqual(viewport.maxX, window.maxX, accuracy: 1)

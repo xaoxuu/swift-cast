@@ -49,6 +49,7 @@ struct SampleSourcePage: View {
     @ViewBuilder private var codeScroll: some View {
         if #available(iOS 17, macOS 14, tvOS 17, watchOS 10, *) {
             ScrollView([.horizontal, .vertical]) { sourceText }
+                .defaultScrollAnchor(.topLeading)
                 .contentMargins(16, for: .scrollContent)
         } else {
             ScrollView([.horizontal, .vertical]) { sourceText.padding(16) }

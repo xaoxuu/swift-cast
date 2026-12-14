@@ -20,6 +20,7 @@ final class GuidelineCardTests: XCTestCase {
         let original = device.appearance
         defer { device.appearance = original }
         for appearance in [XCUIDevice.Appearance.light, .dark] {
+            app.terminate()
             device.appearance = appearance
             let dark = appearance == .dark
             launch("en", interfaceStyle: dark ? "Dark" : "Light")
@@ -36,7 +37,10 @@ final class GuidelineCardTests: XCTestCase {
 
     private func assertTabInk(_ tab: XCUIElement, selected: Bool, dark: Bool,
                               file: StaticString = #filePath, line: UInt = #line) throws {
-        let image = try XCTUnwrap(tab.screenshot().image.cgImage)
+        XCTAssertTrue(tab.wait(for: \.isSelected, toEqual: selected, timeout: 5), tab.identifier, file: file, line: line)
+        let shot = tab.screenshot()
+        add(XCTAttachment(screenshot: shot))
+        let image = try XCTUnwrap(shot.image.cgImage)
         let context = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height,
                                               bitsPerComponent: 8, bytesPerRow: image.width * 4,
                                               space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -45,21 +49,26 @@ final class GuidelineCardTests: XCTestCase {
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
         var orangeColumns = IndexSet()
-        var suffixInk: UInt8 = dark ? 0 : 255
+        var suffix = [UInt8]()
         for y in 0..<image.height {
             for x in 0..<image.width {
                 let offset = (y * image.width + x) * 4
                 let red = bytes[offset], blue = bytes[offset + 2]
                 if Int(red) - Int(blue) > 120 { orangeColumns.insert(x) }
-                if x >= image.width / 3 { suffixInk = dark ? max(suffixInk, red) : min(suffixInk, red) }
+                if x >= image.width / 3 { suffix.append(red) }
             }
         }
+        // Measure the strongest 1% of the suffix instead of a single outlier pixel.
+        suffix.sort()
+        let tail = suffix.count / 100
+        let suffixInk = suffix[dark ? suffix.count - 1 - tail : tail]
+        let details = "\(tab.identifier), dark=\(dark), selected=\(selected), ink=\(suffixInk)"
         XCTAssertEqual(!orangeColumns.isEmpty, selected, tab.identifier, file: file, line: line)
         XCTAssertLessThan(orangeColumns.last ?? 0, image.width / 3, tab.identifier, file: file, line: line)
         if selected {
-            XCTAssertTrue(dark ? suffixInk > 235 : suffixInk < 25, tab.identifier, file: file, line: line)
+            XCTAssertTrue(dark ? suffixInk > 235 : suffixInk < 25, details, file: file, line: line)
         } else {
-            XCTAssertTrue((95...165).contains(suffixInk), tab.identifier, file: file, line: line)
+            XCTAssertTrue((95...165).contains(suffixInk), details, file: file, line: line)
         }
     }
 
@@ -353,6 +362,10 @@ final class GuidelineCardTests: XCTestCase {
         home.name = "Arabic catalog"
         home.lifetime = .keepAlways
         add(home)
+        let duration = app.buttons["option.Capsule.appearance.duration"]
+        reveal(duration)
+        duration.tap()
+        app.buttons["بلا حد زمني"].tap()
         reveal(capsule)
         capsule.tap()
         tapAfterArrival(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "دون اتصال")).firstMatch)
@@ -391,7 +404,7 @@ final class GuidelineCardTests: XCTestCase {
         let codeButton = app.buttons["code.Alert.confirmActions"]
         reveal(codeButton)
         codeButton.tap()
-        XCTAssertTrue(app.buttons["الملف الكامل"].waitForExistence(timeout: 3))
+        waitForArrival(app.buttons["الملف الكامل"])
         XCTAssertTrue(app.staticTexts["sourceCode"].label.contains("contentAlignment"))
         app.buttons["تم"].tap()
         app.buttons["tab.Sheet"].tap()
@@ -399,10 +412,14 @@ final class GuidelineCardTests: XCTestCase {
         tapAfterArrival(app.buttons["FLAC"])
         // Foundation isolates the interpolated Latin format name inside the Arabic sentence.
         let selected = NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "اختير ", "FLAC")
-        XCTAssertTrue(app.staticTexts.matching(selected).firstMatch.waitForExistence(timeout: 3))
-        app.buttons["tab.Toast"].tap()
-        app.buttons["run.Toast.feedback"].tap()
-        XCTAssertTrue(app.staticTexts["حُفظت المسودة"].waitForExistence(timeout: 3))
+        let receipt = app.staticTexts.matching(selected).firstMatch
+        XCTAssertTrue(receipt.waitForExistence(timeout: 5))
+        // The top toast can cover the tab strip on compact displays.
+        XCTAssertTrue(receipt.waitForNonExistence(timeout: 15))
+        tapAfterArrival(app.buttons["tab.Toast"])
+        tapAfterArrival(app.buttons["run.Toast.feedback"])
+        let saved = app.staticTexts["حُفظت المسودة"]
+        XCTAssertTrue(saved.exists || saved.waitForExistence(timeout: 5))
     }
 
     func testRepeatedRunsQueueAndUpdateInPlace() {
@@ -689,6 +706,8 @@ final class GuidelineCardTests: XCTestCase {
         XCTAssertTrue(app.frame.contains(title.frame))
         tapAfterArrival(app.buttons["Dismiss sheet"])
         XCTAssertTrue(title.waitForNonExistence(timeout: 3))
+        // Rotation may move the original card below the shorter landscape viewport.
+        reveal(run)
         XCTAssertTrue(run.isHittable)
     }
 
@@ -853,9 +872,11 @@ final class GuidelineCardTests: XCTestCase {
         tapAfterArrival(app.buttons["Open second sheet"])
         tapAfterArrival(app.buttons["Back to the first sheet"])
         XCTAssertEqual(field.value as? String, edited)
-        app.buttons["Save name"].tap()
-        XCTAssertTrue(app.staticTexts[edited].waitForExistence(timeout: 3))
-        app.buttons["code.Sheet.reuse"].tap()
+        tapAfterArrival(app.buttons["Save name"])
+        // Check immediately: the success toast only lasts two seconds.
+        let saved = app.staticTexts[edited]
+        XCTAssertTrue(saved.exists || saved.waitForExistence(timeout: 5))
+        tapAfterArrival(app.buttons["code.Sheet.reuse"])
         let code = app.staticTexts["sourceCode"]
         XCTAssertTrue(code.waitForExistence(timeout: 3))
         XCTAssertTrue(code.label.contains("hud.openSheet"))
