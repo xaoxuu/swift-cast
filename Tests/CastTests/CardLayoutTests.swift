@@ -258,39 +258,6 @@ final class CardLayoutTests: XCTestCase {
 
     // Native sheet safe areas and dismissal run in Guideline UI tests with a real app scene.
 
-    func testReturningToPagePreservesViewStateAndUsesAFreshPresenter() async throws {
-        let appeared = expectation(description: "Page appeared")
-        let left = expectation(description: "Original HUD ended when its page left")
-        let returned = expectation(description: "Page returned")
-        var sessions: [(UUID, CastPresenter, CastHandle)] = []
-        let page = UIHostingController(rootView: CastHost { presenter in
-            PageProbe { stateID in
-                var item = CastPresentation.toast(.loading("页面状态"))
-                if sessions.isEmpty { item.options.onDismiss = { left.fulfill() } }
-                guard let handle = try? presenter.show(item, id: "page").get() else { return }
-                sessions.append((stateID, presenter, handle))
-                if sessions.count == 1 { appeared.fulfill() }
-                if sessions.count == 2 { returned.fulfill() }
-            }
-        })
-        let navigation = UINavigationController(rootViewController: page)
-        let window = mountedCastWindow(navigation)
-        defer { window.isHidden = true }
-        await fulfillment(of: [appeared], timeout: 3)
-        navigation.pushViewController(UIViewController(), animated: false)
-        await fulfillment(of: [left], timeout: 3)
-        navigation.popViewController(animated: false)
-        await fulfillment(of: [returned], timeout: 3)
-        guard sessions.count >= 2 else { return XCTFail("Missing the returning page") }
-        let (oldID, original, oldHandle) = sessions[0]
-        let (newID, newHost, current) = sessions[1]
-        XCTAssertEqual(oldID, newID)
-        XCTAssertFalse(original === newHost)
-        XCTAssertFalse(oldHandle.isVisible)
-        XCTAssertThrowsError(try original.show(.toast("晚到的任务")).get())
-        XCTAssertTrue(current.isVisible)
-    }
-
     // Material changes while editing are exercised through the native sheet in Guideline UI tests.
 
 }
@@ -306,12 +273,6 @@ func mountedCastWindow(_ controller: UIViewController) -> UIWindow {
     window.rootViewController = controller
     window.isHidden = false
     return window
-}
-
-private struct PageProbe: View {
-    @State private var stateID = UUID()
-    let arrived: (UUID) -> Void
-    var body: some View { Text("业务页面").onAppear { arrived(stateID) } }
 }
 
 private struct LocaleProbe: View {

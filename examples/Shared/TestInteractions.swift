@@ -2,8 +2,11 @@ import XCTest
 
 extension XCTestCase {
     @MainActor func goBackFromSource(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let back = app.buttons["BackButton"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 3), app.debugDescription, file: file, line: line)
+        // The source page has one navigation button. Its system identifier varies by OS.
+        let back = app.navigationBars.buttons.element
+        guard back.waitForExistence(timeout: 3) else {
+            return XCTFail("Missing source navigation button: \(app.debugDescription)", file: file, line: line)
+        }
         back.tap()
         XCTAssertTrue(app.staticTexts["sourceCode"].waitForNonExistence(timeout: 3), file: file, line: line)
     }

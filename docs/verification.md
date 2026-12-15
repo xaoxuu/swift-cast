@@ -23,6 +23,7 @@
 | 包清单、依赖或条件编译 | 用 `xcodebuild -scheme Cast -showdestinations` 查看本机目的地，对受影响的平台分别运行 `xcodebuild -scheme Cast -destination '<目的地>' build`。记录编译结果，运行时行为另用对应测试或 Demo 验证。 |
 | 示例导航与源码 | 在 iPhone 或 iPad 模拟器上选择 Guideline scheme 并按 ⌘U，验证共有页头、横滑分页、选项和源码阅读。[示例导览](../examples/README.md) |
 | 自定义材质与容器 | 从 Guideline 运行 Capsule 自定义外观或 Sheet 自定义内容，按当前选项对照源码。团队样式可在 Usage_Rela 中验证。[示例导览](../examples/README.md) |
+| SwiftUI 页面离开再返回 | 运行 Usage_Rela 方案的 [CastHostTests](../examples/Usage_Rela/Tests/PageLifecycleTests.swift)。iOS 18.1 上，无 App 宿主的包测试窗口可能收不到 SwiftUI 的页面切换回调。用 App 场景验证导航离开时旧提示关闭，返回时页面状态保留，旧 presenter 失效，新 presenter 能立即展示提示。 |
 | 团队业务示例 | 在 iPhone、iPad 运行 Usage_Rela 的 UI 测试，检查两种来源的错误使用同一反馈样式、重连原位更新、排麦叫号、确认操作和九项源码。[业务回归](../examples/Usage_Rela/UITests/UsageRelaTests.swift) |
 | 纯文档 | 核对相对链接、符号拼写和示例的适用平台。变更调用示例时在对应 Demo 中编译，变更验证命令时从文档指定的目录执行。 |
 

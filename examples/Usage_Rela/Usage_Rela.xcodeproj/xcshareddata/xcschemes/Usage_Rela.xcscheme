@@ -34,6 +34,20 @@
                ReferencedContainer = "container:Usage_Rela.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "668FED196F105C8CB978C2BE"
+               BuildableName = "CastHostTests.xctest"
+               BlueprintName = "CastHostTests"
+               ReferencedContainer = "container:Usage_Rela.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -49,6 +63,16 @@
                BlueprintIdentifier = "4C2F1DE37BA64EF8CA5EE0DF"
                BuildableName = "Usage_RelaUITests.xctest"
                BlueprintName = "Usage_RelaUITests"
+               ReferencedContainer = "container:Usage_Rela.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "668FED196F105C8CB978C2BE"
+               BuildableName = "CastHostTests.xctest"
+               BlueprintName = "CastHostTests"
                ReferencedContainer = "container:Usage_Rela.xcodeproj">
             </BuildableReference>
          </TestableReference>
