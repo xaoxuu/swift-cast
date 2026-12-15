@@ -8,6 +8,17 @@
 
 纯内部调整用调用方相同的操作和结果验证前后行为。任务涉及公开行为变化时，明确哪些旧调用会受影响、现在怎么写，用外部客户端验证新用法。是否保留兼容入口，依据本次目标和已对调用方作出的承诺决定。[当前用法与迁移说明](README.md)
 
+## 公开 API 的文档注释
+
+Cast 的每个公开声明都必须在声明前写 `///` 文档注释。范围包括类型及嵌套类型、协议及其要求、类型别名、扩展中的公开成员、属性、枚举成员、全局函数、实例和类型方法、初始化器及下标。每个重载、平台专属入口、仍公开的弃用入口和 `public extension` 中隐式公开的成员都要单独说明。新增或修改接口时同步更新注释。
+
+遵循 [Apple 的符号文档写法](https://developer.apple.com/documentation/xcode/writing-symbol-documentation-in-your-source-files) 和 [Swift API 设计指南](https://www.swift.org/documentation/api-design-guidelines/#fundamentals)。Cast 统一在同一注释块中按英文、简体中文、繁体中文的顺序写明相同语义。
+
+- 以一句英文概括声明的用途，另起两段用 `**简体中文**` 和 `**繁體中文**` 给出对应说明。类型说明用途，属性说明值的含义，涉及单位、默认值和继承规则时写明。枚举成员逐个声明并说明适用场景和关联值。
+- 函数说明调用效果，初始化器说明创建什么，下标说明访问什么。按需补充默认行为、前置条件和副作用。
+- 用 `- Parameter` 或 `- Parameters:` 逐项说明参数，名称与声明中的局部参数名一致。用 `- Returns:` 说明非 `Void` 返回值，用 `- Throws:` 说明可能抛出的错误。`Result` 的失败情形写在返回值中。每个字段只写一次 DocC 标记，英文后缩进续写 `**简**` 和 `**繁**` 两种译文。
+- 复核时检查受影响的公开符号、重载与条件编译分支，确认三语含义和实现一致。用 Xcode 快速帮助或 DocC 核对注释与声明的对应关系，以及参数、返回值和错误的归属。
+
 ## 选择 Apple 平台的默认交互
 
 用户未明确指定布局、手势或反馈时，按目标平台和组件查阅 Apple Human Interface Guidelines，优先采用符合指南的系统默认行为。自绘组件也遵循对应的平台约定。例如，Apple 建议尽量避免让 iPhone 上的 Alert 需要滚动。Cast 在大字号导致正文放不下时只滚动正文，让用户仍能点到原位的按钮。[Apple 设计指南](https://developer.apple.com/design/human-interface-guidelines/) · [Alert 指南](https://developer.apple.com/design/human-interface-guidelines/alerts#iOS-iPadOS)
